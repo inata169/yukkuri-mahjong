@@ -115,32 +115,11 @@ export function candidates(player, level = 5) {
     })
     .sort((a, b) => b.score - a.score || a.p.localeCompare(b.p));
 }
-export function advice(player) {
-  const ranked = candidates(player),
-    best = ranked[0];
-  if (!best) return null;
-  const lines = [];
-  if (best.safe)
-    lines.push(
-      "リーチしている相手全員の現物です。その相手にはロンされない牌を優先しています。",
-    );
-  else if (best.threats)
-    lines.push(
-      "相手がリーチしています。この候補も安全を保証するものではありません。",
-    );
-  lines.push(
-    best.shanten === 0
-      ? "捨てるとテンパイ。あと1枚で手の形が完成します（役とフリテンも確認）。"
-      : `捨てたあと、テンパイまでの目安は${best.shanten}段階です。手の形を進めやすい候補です。`,
-  );
-  if (best.remaining)
-    lines.push(
-      `形を進める牌は${best.improvements.filter((x) => x.count > 0).length}種類、見えていない分が最大${best.remaining}枚あります。相手の手牌にある分も含むため、山に残る枚数ではありません。`,
-    );
+export function advice(player, legalDiscards) {
+  const ranked = candidates(player).filter(({ p }) => legalDiscards.has(p));
+  if (!ranked.length) return null;
   return {
-    best,
-    ranked: ranked.slice(0, 3),
-    lines,
+    ranked,
     paths: yakuPaths(player.shoupai, player._menfeng, player.model.zhuangfeng),
   };
 }

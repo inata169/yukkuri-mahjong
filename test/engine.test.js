@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Session, M } from "../src/game/engine.js";
-import { candidates, visibleCounts } from "../src/game/advice.js";
+import { advice, candidates, visibleCounts } from "../src/game/advice.js";
 import { handTiles, parseTiles, normalize } from "../src/game/tiles.js";
 
 function physicalTiles(s) {
@@ -87,6 +87,17 @@ test("revealing opponents and wall cannot affect the hint or AI prompt", () => {
   assert.deepEqual(candidates(s.me), before);
   assert.equal(s.prompt(), prompt);
   assert.ok(s.me.model.shoupai[1].toString().includes("_"));
+});
+test("discard comparison returns only legal tokens in the original hint order", () => {
+  const session = new Session({}, "riichi");
+  const ranked = candidates(session.me);
+  const legal = new Set(session.actions().filter((a) => a.kind === "discard").map((a) => a.tile));
+  assert.ok(ranked.length > 3);
+  assert.deepEqual(advice(session.me, legal).ranked.map(({ p }) => p), ranked.map(({ p }) => p));
+
+  legal.delete(ranked[0].p);
+  assert.deepEqual(advice(session.me, legal).ranked.map(({ p }) => p), ranked.slice(1).map(({ p }) => p));
+  assert.equal(advice(session.me, new Set()), null);
 });
 test("called tiles are counted exactly once in public visible counts", () => {
   const s = new Session();

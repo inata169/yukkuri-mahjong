@@ -1,4 +1,6 @@
+import { Lightbulb } from "lucide-react";
 import Tile from "./Tile.jsx";
+import DiscardHints from "./DiscardHints.jsx";
 import { Melds } from "./Table.jsx";
 import { handTiles, tileName } from "../game/tiles.js";
 
@@ -11,9 +13,14 @@ export default function Hand({
   manual,
   status,
   onTakeover,
+  hint,
+  onToggleHint,
 }) {
   const hand = session.me.shoupai,
-    tiles = handTiles(hand);
+    tiles = handTiles(hand).map((p, index, all) => {
+      const tsumo = index === all.length - 1 && hand._zimo?.length === 2;
+      return { p, tsumo, token: tsumo ? `${p}_` : p };
+    });
   const discard = actions.find(
     (a) => a.kind === "discard" && a.tile === selected?.token,
   );
@@ -23,6 +30,11 @@ export default function Hand({
   const special = actions.filter(
     (a) => !["discard", "riichi"].includes(a.kind),
   );
+  function selectHint(token) {
+    if (selected?.token.slice(0, 2) === token.slice(0, 2)) return;
+    const index = tiles.findIndex((tile) => tile.token === token);
+    if (index >= 0) setSelected({ index, token });
+  }
   return (
     <section className="hand-panel" aria-label="あなたの手牌">
       <div className="hand-title">
@@ -37,9 +49,7 @@ export default function Hand({
         </small>
       </div>
       <div className="your-hand">
-        {tiles.map((p, i) => {
-          const tsumo = i === tiles.length - 1 && hand._zimo?.length === 2;
-          const token = p + (tsumo ? "_" : "");
+        {tiles.map(({ p, tsumo, token }, i) => {
           const enabled =
             manual &&
             actions.some((a) => a.kind === "discard" && a.tile === token);
@@ -67,12 +77,14 @@ export default function Hand({
         </p>
         {manual && actions.some((a) => a.kind === "discard") ? (
           <div className="discard-actions">
-            {riichi ? (
+            {onToggleHint ? (
               <button
-                className="button riichi-button"
-                onClick={() => onAction(riichi)}
+                className="button hint-button"
+                aria-expanded={Boolean(hint)}
+                onClick={onToggleHint}
               >
-                リーチして捨てる
+                <Lightbulb size={18} aria-hidden="true" />
+                {hint ? "候補を閉じる" : "候補を比べる"}
               </button>
             ) : null}
             <button
@@ -82,6 +94,14 @@ export default function Hand({
             >
               この牌を捨てる
             </button>
+            {riichi ? (
+              <button
+                className="button riichi-button"
+                onClick={() => onAction(riichi)}
+              >
+                リーチして捨てる
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -107,6 +127,9 @@ export default function Hand({
         <p className="call-explanation">
           鳴くとリーチはできなくなります。役を残せるか考えてから選びましょう。「見送る」も大切な選択です。
         </p>
+      ) : null}
+      {hint ? (
+        <DiscardHints hint={hint} selected={selected?.token} onSelect={selectHint} />
       ) : null}
     </section>
   );
