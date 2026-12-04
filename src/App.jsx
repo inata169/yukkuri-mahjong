@@ -57,13 +57,21 @@ export default function App() {
   const saveError = useRef(false),
     importRef = useRef(null);
   const actions = useMemo(() => session.actions(), [session, revision]);
+  const discardTiles = useMemo(
+    () => new Set(actions.filter((a) => a.kind === "discard").map((a) => a.tile)),
+    [actions],
+  );
+  const hintMode = session.settings.hints;
+  const canCompare =
+    mode === "manual" &&
+    !actions.some((a) => a.kind === "win") &&
+    new Set([...discardTiles].map((p) => p.slice(0, 2))).size > 1;
   const info = useMemo(
     () =>
-      session.settings.hints !== "off" &&
-      (hintOpen || session.settings.hints === "always")
-        ? advice(session.me)
+      canCompare && (hintMode === "always" || (hintMode === "ask" && hintOpen))
+        ? advice(session.me, discardTiles)
         : null,
-    [session, revision, hintOpen],
+    [session, discardTiles, canCompare, hintMode, hintOpen],
   );
   const refresh = () => {
     setSelected(null);
@@ -82,6 +90,7 @@ export default function App() {
     }
   }
   function updateSettings(change) {
+    if (change.hints) setHintOpen(false);
     session.updateSettings(change);
     if (change.reveal || change.wall) session.assisted = true;
     setRevision((n) => n + 1);
@@ -263,6 +272,12 @@ export default function App() {
               setSelected={setSelected}
               onAction={step}
               manual={mode === "manual"}
+              hint={info}
+              onToggleHint={
+                canCompare && hintMode === "ask"
+                  ? () => setHintOpen((open) => !open)
+                  : undefined
+              }
               onTakeover={() => {
                 setMode("manual");
                 setPaused(false);
@@ -389,14 +404,6 @@ export default function App() {
         </div>
         <Learning
           session={session}
-          info={info}
-          hintOpen={hintOpen}
-          onHint={() => {
-            if (session.settings.hints === "always") {
-              updateSettings({ hints: "ask" });
-              setHintOpen(false);
-            } else setHintOpen((v) => !v);
-          }}
           onPrompt={() => {
             setCopied(false);
             setCopyError(false);
@@ -409,6 +416,7 @@ export default function App() {
             setMode((v) => (v === "auto" ? "manual" : "auto"));
             setPaused(false);
             setSelected(null);
+            setHintOpen(false);
           }}
           onPause={() => setPaused((v) => !v)}
           onStep={() => {
