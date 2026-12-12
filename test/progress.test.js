@@ -11,6 +11,8 @@ import {
   monthly,
   problemFor,
   readPractice,
+  practiceKey,
+  recentPractice,
   saveAnswer,
   validDay,
   localDay,
@@ -269,4 +271,66 @@ test("review limit previews both displaced and skipped games, and repeated resto
   assert.equal(restored[0].id, "new");
   assert.equal(restored.at(-1).id, "r8");
   assert.equal(planRestore(db, file).dropped, 0);
+});
+
+test("reopening the finished match after import cannot evict a newer practice hand", () => {
+  const db = memory(),
+    source = memory();
+  const s = new Session({}, "riichi", { seed: 2 });
+  s.step(s.actions().find((a) => a.kind === "riichi"));
+  while (!s.finished) s.step(null, { record: false });
+  const date = "2026-09-30T00:00:00.000Z";
+  archive(db, { ...record(s), date });
+  archiveLesson(db, s, date);
+  const [one] = readLessons(db);
+  const newer = Array.from({ length: 10 }, (_, i) => ({
+    ...one,
+    id: "m" + i,
+    date: new Date(Date.UTC(2026, 9, 11 - i)).toISOString(),
+  }));
+  source.setItem("yukkuri-tutor-v1", JSON.stringify(newer));
+  const text = exportHistory(source);
+  restoreHistory(db, text, planRestore(db, text).prior);
+  const store = historyStorage(db),
+    loaded = Session.load(s.save());
+  const rows = archive(store, record(loaded));
+  archiveLesson(store, loaded, rows.find((r) => r.id === loaded.matchId).date);
+  assert.deepEqual(
+    readLessons(store).map((r) => r.id),
+    newer.map((r) => r.id),
+  );
+});
+
+test("merging over 30 historical answers keeps recent items visible and preserves resumption order", () => {
+  const db = memory(),
+    source = memory();
+  const item = (day, index) => ({
+    day,
+    mode: "牌効率",
+    index,
+    choice: "東を捨てる",
+  });
+  const old = Array.from({ length: 35 }, (_, i) => item("2026-12-01", i));
+  source.setItem(practiceKey, JSON.stringify(old));
+  db.setItem(
+    practiceKey,
+    JSON.stringify([
+      item("2026-12-12", 0),
+      { ...item("2026-12-02", 0), answeredAt: "2026-12-13T01:00:00.000Z" },
+    ]),
+  );
+  const text = exportHistory(source);
+  restoreHistory(db, text, planRestore(db, text).prior);
+  const rows = readPractice(historyStorage(db));
+  const original = structuredClone(rows);
+  const latest = recentPractice(rows);
+  assert.equal(latest.length, 30);
+  assert.deepEqual(latest.map((r) => r.day).slice(0, 3), [
+    "2026-12-02",
+    "2026-12-12",
+    "2026-12-01",
+  ]);
+  assert.equal(latest[2].index, 34);
+  assert.deepEqual(rows, original);
+  assert.equal(answered(rows, "2026-12-01", "牌効率"), 35);
 });

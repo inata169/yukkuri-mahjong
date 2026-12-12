@@ -159,7 +159,6 @@ function Breakdown({ session, card, answer, onPlay }) {
           {options.map((a) => (
             <option value={a.reply.dapai} key={a.reply.dapai}>
               {label(a)}
-              {a.tile.endsWith("_") ? "（ツモ切り）" : ""}
             </option>
           ))}
         </select>

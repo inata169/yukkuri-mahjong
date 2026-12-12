@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import SimulationWorker from "../game/simulation.worker.js?worker&inline";
 import { position } from "../game/simulation.js";
 import { freshSeed, validSeed } from "../game/random.js";
@@ -77,6 +77,24 @@ export default function Analysis({ player, options, cuts, selected, review }) {
     setStatus("");
     setData(null);
   }
+  // A hand selection can change without changing the list of suggested
+  // tiles. Keep an explicit dropdown choice until the next hand selection.
+  const previousSelection = useRef(selected);
+  useLayoutEffect(() => {
+    if (previousSelection.current === selected) return;
+    previousSelection.current = selected;
+    if (!selected) return;
+    const canDeclare = ready.some((c) => c.p === selected);
+    if (
+      (mode === "defense" && push !== selected) ||
+      (mode === "riichi" && canDeclare && declaration !== selected)
+    ) {
+      stop("");
+      setData(null);
+    }
+    setPush(selected);
+    if (canDeclare) setDeclaration(selected);
+  }, [selected, mode, push, declaration, ready]);
   function start(continuing = false, limit = max) {
     if (!valid || worker.current) return;
     if (!continuing) reset();
@@ -179,6 +197,12 @@ export default function Analysis({ player, options, cuts, selected, review }) {
         {mode === "riichi" && (
           <>
             {selectTile("共通の打牌", ready, declaration, setDeclaration)}
+            {selected && !ready.some((c) => c.p === selected) && (
+              <small>
+                選択中の{tileName(selected)}
+                ではリーチできません。上の「共通の打牌」で比較します。
+              </small>
+            )}
             <p>
               この局はリーチせずに進める場合と、今すぐ宣言する場合を比較します。供託の支払いと受け取りも含みます。
             </p>

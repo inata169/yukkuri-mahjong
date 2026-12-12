@@ -1,5 +1,5 @@
 import { simulations, estimates, analysisVersion } from "./simulation.js";
-import { tileName } from "./tiles.js";
+import { tileName, cutLabel } from "./tiles.js";
 
 export function labels({ mode, choices }) {
   if (mode === "review")
@@ -7,8 +7,7 @@ export function labels({ mode, choices }) {
       (p, i) =>
         (i ? "別案" : "実戦") +
         " · " +
-        tileName(p) +
-        "切り" +
+        cutLabel(p) +
         (p.endsWith("*") ? " リーチ" : ""),
     );
   const actions =
@@ -65,6 +64,32 @@ export function trajectory(rows) {
   return series;
 }
 export function* batches(config, checkpoint) {
+  // Only the trial limit can change when continuing an experiment.
+  const {
+    pos,
+    seed,
+    choices,
+    mode = "discard",
+    model = "uniform",
+    target = 0,
+  } = config;
+  const key = JSON.stringify([
+    analysisVersion,
+    pos,
+    seed,
+    choices,
+    mode,
+    model,
+    target,
+  ]);
+  if (
+    checkpoint &&
+    (checkpoint.key !== key ||
+      !Array.isArray(checkpoint.rows) ||
+      !checkpoint.rows.length ||
+      checkpoint.done !== checkpoint.rows.length)
+  )
+    throw Error("再開条件が不正です");
   const rows = checkpoint?.rows.slice() ?? [];
   const resume = { done: rows.length, state: checkpoint?.state };
   if (rows.length >= config.count || (rows.length && !resume.state))
@@ -82,7 +107,7 @@ export function* batches(config, checkpoint) {
       result,
       precision,
       series: trajectory(rows),
-      checkpoint: { state: resume.state, rows: rows.slice() },
+      checkpoint: { key, done, state: resume.state, rows: rows.slice() },
     };
     if (precision) return;
   }

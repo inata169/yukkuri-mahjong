@@ -1,5 +1,5 @@
 import { uniqueCuts } from "./picks.js";
-import { tileName, WINDS } from "./tiles.js";
+import { cutLabel, WINDS } from "./tiles.js";
 
 export const archiveLimit = 10;
 export const archiveKey = "yukkuri-tutor-v1";
@@ -171,24 +171,30 @@ export function readLessons(storage) {
   }
   return rows;
 }
-export function archiveLesson(storage, session) {
+export function archiveLesson(storage, session, finishedAt) {
   if (!session.finished || session.practice) return;
   const lesson = summaryOf(session.tutor);
   if (!lesson.stats.some(([, total]) => total)) return;
   const rows = readLessons(storage);
   if (rows.some((r) => r.id === session.matchId)) return;
-  rows.unshift({
-    id: session.matchId,
-    date: new Date().toISOString(),
-    ...lesson,
-  });
+  // Opening a completed session again must not promote it over newer
+  // lessons that were imported while it was open.
+  const date = finishedAt ?? new Date().toISOString();
+  if (
+    finishedAt &&
+    rows.length === archiveLimit &&
+    rows.every((row) => row.date >= date)
+  )
+    return;
+  rows.unshift({ id: session.matchId, date, ...lesson });
+  rows.sort((a, b) => b.date.localeCompare(a.date));
   storage.setItem(archiveKey, JSON.stringify(rows.slice(0, archiveLimit)));
 }
 export function clearLessons(storage) {
   storage.removeItem(archiveKey);
 }
 export function actionName(tile, riichi) {
-  return tileName(tile) + "切り" + (riichi ? "・リーチ" : "");
+  return cutLabel(tile) + (riichi ? "・リーチ" : "");
 }
 
 // In a practice branch stop at the next user decision, or finish just

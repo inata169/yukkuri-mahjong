@@ -7,6 +7,9 @@ export function tileName(p) {
     ? ["", "東", "南", "西", "北", "白", "發", "中"][n]
     : `${p[1] === "0" ? "赤" : ""}${n}${{ m: "萬", p: "筒", s: "索" }[p[0]]}`;
 }
+export function cutLabel(p) {
+  return tileName(p) + "切り" + (p.includes("_") ? "（ツモ切り）" : "");
+}
 export function parseTiles(text = "") {
   return [...text.matchAll(/([mpsz])([0-9+*=_-]+)/g)].flatMap(([, s, ns]) =>
     (ns.match(/\d/g) || []).map((n) => s + n),

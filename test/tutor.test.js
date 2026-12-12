@@ -210,3 +210,20 @@ test("older sessions load and malformed lesson snapshots or counters are rejecte
     assert.throws(() => Session.load(JSON.stringify(x)), /保存データ/);
   }
 });
+
+test("review distinguishes a drawn copy from the same tile in hand, including declarations", () => {
+  const s = new Session({}, "normal", { seed: 1 });
+  const moves = s
+    .actions()
+    .filter((a) => a.kind === "discard")
+    .map((a) => a.tile);
+  assert.ok(moves.includes("z7") && moves.includes("z7_"));
+  assert.deepEqual(labels({ mode: "review", choices: ["z7_", "z7"] }), [
+    "実戦 · 中切り（ツモ切り）",
+    "別案 · 中切り",
+  ]);
+  assert.match(
+    labels({ mode: "review", choices: ["m0_*", "m0"] })[0],
+    /赤5萬切り（ツモ切り） リーチ/,
+  );
+});
