@@ -30,3 +30,22 @@ test("call preview keeps the live hand intact", () => {
   assert.match(rows[1], /門前/);
   assert.equal(s.save(), before);
 });
+import { archive, record, summary } from "../src/game/records.js";
+test("completed games are counted once, including after reload", () => {
+  const s = new Session({}, "normal", { seed: 42 });
+  while (!s.finished) s.step(null, { record: false });
+  const r = record(s);
+  assert.ok(r.rank >= 1 && r.rank <= 4);
+  assert.ok(r.rounds > 0);
+  const storage = {
+    getItem() {
+      return this.data;
+    },
+    setItem(k, v) {
+      this.data = v;
+    },
+  };
+  archive(storage, r);
+  assert.equal(archive(storage, record(Session.load(s.save()))).length, 1);
+  assert.equal(summary([r])["平均順位"], r.rank.toFixed(2));
+});

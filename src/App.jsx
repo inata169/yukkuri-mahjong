@@ -20,6 +20,8 @@ import Settings from "./components/Settings.jsx";
 import Guide from "./components/Guide.jsx";
 import { Match } from "./components/Tile.jsx";
 import Tile from "./components/Tile.jsx";
+import Records from "./components/Records.jsx";
+import { archive, record } from "./game/records.js";
 import Comparison from "./components/Comparison.jsx";
 
 const SAVE_KEY = "yukkuri-mahjong-session-v1";
@@ -82,6 +84,7 @@ export default function App() {
   };
   function step(action) {
     try {
+      if (!action && actions.length) session.assisted = true;
       session.step(action);
       refresh();
     } catch (e) {
@@ -99,7 +102,21 @@ export default function App() {
   }
   useEffect(() => {
     try {
+      if (
+        info ||
+        (actions.some((a) => a.kind === "call") &&
+          (hintMode === "always" || hintOpen))
+      ) {
+        session.hintSeen = true;
+        session.assisted = true;
+      }
       localStorage.setItem(SAVE_KEY, session.save());
+      if (session.finished)
+        try {
+          archive(localStorage, record(session));
+        } catch {
+          setNotice("対局成績を保存できませんでした。");
+        }
       saveError.current = false;
     } catch {
       if (!saveError.current) {
@@ -109,7 +126,7 @@ export default function App() {
         saveError.current = true;
       }
     }
-  }, [session, revision]);
+  }, [session, revision, info, hintOpen]);
   useEffect(() => {
     if (modal || paused || session.finished || document.hidden) return;
     if (mode === "manual" && (actions.length || session.roundEnd)) return;
@@ -208,23 +225,25 @@ export default function App() {
     m = g.model,
     end = g._event;
   const title =
-    modal?.type === "settings"
-      ? "練習設定"
-      : modal?.type === "comparison"
-        ? "CPUの自動対戦・比較"
-        : modal?.type === "guide"
-          ? "役の手引き"
-          : modal?.type === "prompt"
-            ? "AIに相談する文章"
-            : modal?.type === "why"
-              ? "あがるための条件"
-              : modal?.type === "player"
-                ? `${m.player[m.player_id[modal.seat]]}の牌`
-                : modal?.type === "wall"
-                  ? "山の残り牌"
-                  : modal?.type === "review"
-                    ? "この局の振り返り"
-                    : "";
+    modal?.type === "records"
+      ? "対局成績"
+      : modal?.type === "settings"
+        ? "練習設定"
+        : modal?.type === "comparison"
+          ? "CPUの自動対戦・比較"
+          : modal?.type === "guide"
+            ? "役の手引き"
+            : modal?.type === "prompt"
+              ? "AIに相談する文章"
+              : modal?.type === "why"
+                ? "あがるための条件"
+                : modal?.type === "player"
+                  ? `${m.player[m.player_id[modal.seat]]}の牌`
+                  : modal?.type === "wall"
+                    ? "山の残り牌"
+                    : modal?.type === "review"
+                      ? "この局の振り返り"
+                      : "";
   return (
     <div className="app" data-side={session.settings.side}>
       <header className="app-header">
@@ -236,6 +255,12 @@ export default function App() {
           </div>
         </div>
         <nav aria-label="メニュー">
+          <button
+            className="header-button"
+            onClick={() => setModal({ type: "records" })}
+          >
+            成績
+          </button>
           <button
             className="header-button"
             onClick={() => setModal({ type: "comparison" })}
@@ -478,6 +503,7 @@ export default function App() {
       </footer>
       {modal ? (
         <Modal title={title} onClose={() => setModal(null)}>
+          {modal.type === "records" && <Records />}
           {modal.type === "comparison" ? <Comparison /> : null}
           {modal.type === "settings" ? (
             <Settings
@@ -563,6 +589,18 @@ export default function App() {
               </p>
               {session.reviews.length ? (
                 <div className="review-list">
+                  {session.reviews.map((r, i) =>
+                    r.delayed || (Number.isFinite(r.gap) && r.gap >= 4) ? (
+                      <p className="coach" key={i}>
+                        {i + 1}手目 · {tileName(r.pick)}の代わりに
+                        {tileName(r.best)}なら
+                        {r.delayed
+                          ? "テンパイに近づきます。"
+                          : "受け入れが最大" + r.gap + "枚増えます。"}{" "}
+                        守備や打点も考えて振り返りましょう。
+                      </p>
+                    ) : null,
+                  )}
                   {session.reviews.map((r, i) => (
                     <div key={i}>
                       <span>{i + 1}手目</span>

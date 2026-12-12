@@ -408,7 +408,12 @@ export class Session {
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
     this.history = [];
     this.reviews = [];
-    this.assisted = false;
+    this.matchId =
+      Date.now().toString(36) + Math.random().toString(36).slice(2);
+    this.mixed = this.hintSeen = false;
+    this.moves = this.hintsUsed = 0;
+    this.assisted =
+      preset !== "normal" || this.settings.reveal || this.settings.wall;
     this.game = new TrainingGame(this.settings, preset, options);
     this.game.kaiju(0);
     this.game.reply_kaiju();
@@ -444,6 +449,11 @@ export class Session {
       settings: this.settings,
       reviews: this.reviews.slice(-60),
       assisted: this.assisted,
+      matchId: this.matchId,
+      moves: this.moves,
+      hintsUsed: this.hintsUsed,
+      mixed: this.mixed,
+      hintSeen: this.hintSeen,
     });
   }
   static load(text) {
@@ -465,7 +475,15 @@ export class Session {
       throw new Error("保存された設定が不正です");
     session.history = [];
     session.reviews = s.reviews || [];
-    session.assisted = !!s.assisted;
+    session.matchId =
+      typeof s.matchId === "string"
+        ? s.matchId
+        : "old-" + hash(JSON.stringify(s.initial));
+    session.assisted = !!s.assisted || !s.matchId;
+    session.mixed = !!s.mixed;
+    session.hintSeen = !!s.hintSeen;
+    session.moves = Number.isSafeInteger(s.moves) ? s.moves : 0;
+    session.hintsUsed = Number.isSafeInteger(s.hintsUsed) ? s.hintsUsed : 0;
     session.initial = s.initial;
     try {
       validateGame(decode(s.game));
@@ -499,6 +517,8 @@ export class Session {
     return session;
   }
   updateSettings(settings) {
+    if (settings.level && settings.level !== this.settings.level && this.moves)
+      this.mixed = true;
     this.settings = { ...this.settings, ...settings };
     const g = this.game;
     for (let id = 0; id < 4; id++) {
@@ -612,18 +632,30 @@ export class Session {
     }
     if (action) {
       if (action.kind === "discard" || action.kind === "riichi") {
-        const best = candidates(this.me)[0],
-          pick = action.tile;
+        const ranked = candidates(this.me),
+          best = ranked[0],
+          pick = action.tile,
+          chosen = ranked.find((x) => x.p === pick);
+        this.moves++;
+        if (this.hintSeen) this.hintsUsed++;
         this.reviews.push({
           round: `${WINDS[g.model.zhuangfeng]}${g.model.jushu + 1}局`,
           pick,
           best: best?.p,
           remaining: best?.remaining,
+          gap:
+            chosen &&
+            best.score > chosen.score &&
+            chosen.shanten === best.shanten
+              ? best.remaining - chosen.remaining
+              : 0,
+          delayed: chosen?.shanten > best.shanten,
           shanten: best?.shanten,
         });
       }
       g._reply[0] = action.reply;
     }
+    this.hintSeen = false;
     const methods = {
       kaiju: "reply_kaiju",
       qipai: "reply_qipai",

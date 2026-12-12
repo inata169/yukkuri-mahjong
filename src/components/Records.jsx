@@ -1,0 +1,124 @@
+import { useState } from "react";
+import { archive, summary } from "../game/records.js";
+function download(rows, format) {
+  const keys = Object.keys(rows[0]);
+  const csv = [
+    "\uFEFF" + keys.join(","),
+    ...rows.map((r) =>
+      keys
+        .map(
+          (k) =>
+            '"' +
+            String(r[k])
+              .replace(/^[=+@-]/, "'$&")
+              .replaceAll('"', '""') +
+            '"',
+        )
+        .join(","),
+    ),
+  ].join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([format === "csv" ? csv : JSON.stringify(rows, null, 2)], {
+      type: format === "csv" ? "text/csv" : "application/json",
+    }),
+  );
+  link.download = "mahjong-results." + format;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+export default function Records() {
+  const [mode, setMode] = useState("全対局"),
+    [level, setLevel] = useState("全レベル");
+  let rows;
+  try {
+    rows = archive(localStorage).filter(
+      (r) =>
+        (mode === "全対局" || r.mode === mode) &&
+        (level === "全レベル" || String(r.level) === level),
+    );
+  } catch {
+    return <p>この端末の成績を読み込めません。</p>;
+  }
+  const all = summary(rows),
+    recent = summary(rows.slice(-20)),
+    last = rows.slice(-20);
+  return (
+    <div className="records">
+      <div className="filters">
+        {[
+          ["対局区分", mode, setMode, ["全対局", "通常", "練習"]],
+          ["CPUレベル", level, setLevel, ["全レベル", 1, 2, 3, 4, 5, "混合"]],
+        ].map(([label, val, set, list]) => (
+          <select
+            key={label}
+            aria-label={label}
+            value={val}
+            onChange={(e) => set(e.target.value)}
+          >
+            {list.map((v) => (
+              <option key={v} value={v}>
+                {typeof v === "number" ? "レベル " + v : v}
+              </option>
+            ))}
+          </select>
+        ))}
+      </div>
+      {rows.length ? (
+        <>
+          <h3>順位の推移 · 直近{last.length}対局</h3>
+          <div className="trend">
+            {last.map((r) => (
+              <span
+                key={r.id}
+                title={
+                  new Date(r.date).toLocaleDateString() + " " + r.score + "点"
+                }
+                style={{ height: (5 - r.rank) * 25 + "%" }}
+              >
+                {r.rank}
+              </span>
+            ))}
+          </div>
+          <small>左から古い順。高い棒ほど上位です。</small>
+          <table>
+            <thead>
+              <tr>
+                <th>指標</th>
+                <th>全{rows.length}戦</th>
+                <th>直近{last.length}戦</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.keys(all).map((k) => (
+                <tr key={k}>
+                  <th>{k}</th>
+                  <td>{all[k]}</td>
+                  <td>{recent[k]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="filters">
+            {["csv", "json"].map((f) => (
+              <button
+                className="button"
+                key={f}
+                onClick={() => download(rows, f)}
+              >
+                {f.toUpperCase()}で保存
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="coach">
+          まだ該当する成績がありません。東風戦または半荘戦を最後まで進めると、ここに記録されます。
+        </div>
+      )}
+      <p className="muted">
+        練習配牌・ヒント・公開・巻き戻し・自動操作を使うと練習扱いです。各率は局数、ヒント使用率は手動の打牌回数が分母です。成績はこのブラウザに保存します。
+      </p>
+    </div>
+  );
+}
