@@ -18,6 +18,7 @@ import Learning from "./components/Learning.jsx";
 import Modal from "./components/Modal.jsx";
 import Settings from "./components/Settings.jsx";
 import Guide from "./components/Guide.jsx";
+import { Match } from "./components/Tile.jsx";
 import Tile from "./components/Tile.jsx";
 import Comparison from "./components/Comparison.jsx";
 
@@ -58,7 +59,8 @@ export default function App() {
     importRef = useRef(null);
   const actions = useMemo(() => session.actions(), [session, revision]);
   const discardTiles = useMemo(
-    () => new Set(actions.filter((a) => a.kind === "discard").map((a) => a.tile)),
+    () =>
+      new Set(actions.filter((a) => a.kind === "discard").map((a) => a.tile)),
     [actions],
   );
   const hintMode = session.settings.hints;
@@ -161,7 +163,10 @@ export default function App() {
       await Promise.race([
         navigator.clipboard.writeText(session.prompt()),
         new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error("Clipboard timeout")), 3000);
+          timer = setTimeout(
+            () => reject(new Error("Clipboard timeout")),
+            3000,
+          );
         }),
       ]);
       setCopied(true);
@@ -207,21 +212,21 @@ export default function App() {
       ? "練習設定"
       : modal?.type === "comparison"
         ? "CPUの自動対戦・比較"
-      : modal?.type === "guide"
-        ? "役の手引き"
-        : modal?.type === "prompt"
-          ? "AIに相談する文章"
-          : modal?.type === "why"
-            ? "あがるための条件"
-            : modal?.type === "player"
-              ? `${m.player[m.player_id[modal.seat]]}の牌`
-              : modal?.type === "wall"
-                ? "山の残り牌"
-                : modal?.type === "review"
-                  ? "この局の振り返り"
-                  : "";
+        : modal?.type === "guide"
+          ? "役の手引き"
+          : modal?.type === "prompt"
+            ? "AIに相談する文章"
+            : modal?.type === "why"
+              ? "あがるための条件"
+              : modal?.type === "player"
+                ? `${m.player[m.player_id[modal.seat]]}の牌`
+                : modal?.type === "wall"
+                  ? "山の残り牌"
+                  : modal?.type === "review"
+                    ? "この局の振り返り"
+                    : "";
   return (
-    <div className="app">
+    <div className="app" data-side={session.settings.side}>
       <header className="app-header">
         <div className="brand">
           <span className="brand-tile">發</span>
@@ -231,7 +236,10 @@ export default function App() {
           </div>
         </div>
         <nav aria-label="メニュー">
-          <button className="header-button" onClick={() => setModal({ type: "comparison" })}>
+          <button
+            className="header-button"
+            onClick={() => setModal({ type: "comparison" })}
+          >
             CPU比較
           </button>
           <button
@@ -260,35 +268,43 @@ export default function App() {
       ) : null}
       <main className="game-layout">
         <div className="play-area">
-          <div className="table-shell">
-            <Table
-              session={session}
-              onInspect={(seat) => setModal({ type: "player", seat })}
-            />
-            <Hand
-              session={session}
-              actions={actions}
-              selected={selected}
-              setSelected={setSelected}
-              onAction={step}
-              manual={mode === "manual"}
-              hint={info}
-              onToggleHint={
-                canCompare && hintMode === "ask"
-                  ? () => setHintOpen((open) => !open)
-                  : undefined
-              }
-              onTakeover={() => {
-                setMode("manual");
-                setPaused(false);
-              }}
-              status={
-                paused
-                  ? "一時停止中です。手動でも操作できます。"
-                  : session.status()
-              }
-            />
-          </div>
+          <Match.Provider value={selected?.token}>
+            <div className="table-shell">
+              <Table
+                session={session}
+                onInspect={(seat) => setModal({ type: "player", seat })}
+              />
+              <Hand
+                session={session}
+                actions={actions}
+                selected={selected}
+                setSelected={setSelected}
+                onAction={step}
+                manual={mode === "manual"}
+                hint={info}
+                showCall={
+                  hintMode === "always" || (hintMode === "ask" && hintOpen)
+                }
+                toggleCall={
+                  hintMode === "ask" ? () => setHintOpen(!hintOpen) : null
+                }
+                onToggleHint={
+                  canCompare && hintMode === "ask"
+                    ? () => setHintOpen((open) => !open)
+                    : undefined
+                }
+                onTakeover={() => {
+                  setMode("manual");
+                  setPaused(false);
+                }}
+                status={
+                  paused
+                    ? "一時停止中です。手動でも操作できます。"
+                    : session.status()
+                }
+              />
+            </div>
+          </Match.Provider>
           {session.roundEnd ? (
             <section className="result-panel" aria-live="polite">
               <h2>{session.status()}</h2>
@@ -502,9 +518,17 @@ export default function App() {
                 aria-label="AIへの相談文"
                 onFocus={(e) => e.target.select()}
               />
-              <button className="button primary full" onClick={copy} disabled={copying}>
+              <button
+                className="button primary full"
+                onClick={copy}
+                disabled={copying}
+              >
                 {copied ? <Check size={18} /> : <Copy size={18} />}{" "}
-                {copying ? "コピーしています…" : copied ? "コピーしました" : "相談文をコピー"}
+                {copying
+                  ? "コピーしています…"
+                  : copied
+                    ? "コピーしました"
+                    : "相談文をコピー"}
               </button>
               {copyError ? (
                 <p role="status">

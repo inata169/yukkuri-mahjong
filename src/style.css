@@ -1510,13 +1510,87 @@ select {
   border: 0;
 }
 /* CPU comparison runs off the UI thread so Stop stays responsive. */
-.comparison-controls { display: grid; gap: 14px; border: 1px solid #d5dedf; border-radius: 10px; padding: 16px; }
-.comparison-controls label { display: grid; gap: 6px; }
-.comparison-controls input, .comparison-controls select { min-width: 0; width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; background: white; color: #153044; }
-.comparison-buttons { display: flex; gap: 10px; margin-top: 18px; }
-.comparison > p { margin: 12px 0; line-height: 1.7; }
-.comparison-table { width: 100%; border-collapse: collapse; margin: 18px 0; font-variant-numeric: tabular-nums; }
-.comparison-table caption { text-align: left; font-weight: 700; margin-bottom: 10px; }
-.comparison-table th, .comparison-table td { text-align: right; padding: 10px 5px; border-bottom: 1px solid #d5dedf; }
-.comparison-table th:first-child { text-align: left; }
-.comparison-table thead { background: #edf5f2; }
+.comparison-controls {
+  display: grid;
+  gap: 14px;
+  border: 1px solid #d5dedf;
+  border-radius: 10px;
+  padding: 16px;
+}
+.comparison-controls label {
+  display: grid;
+  gap: 6px;
+}
+.comparison-controls input,
+.comparison-controls select {
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  background: white;
+  color: #153044;
+}
+.comparison-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.comparison > p {
+  margin: 12px 0;
+  line-height: 1.7;
+}
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-table caption {
+  text-align: left;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.comparison-table th,
+.comparison-table td {
+  text-align: right;
+  padding: 10px 5px;
+  border-bottom: 1px solid #d5dedf;
+}
+.comparison-table th:first-child {
+  text-align: left;
+}
+.comparison-table thead {
+  background: #edf5f2;
+}
+.coach {
+  background: #e6f6ee;
+  color: #074f3b;
+  border-left: 4px solid #108362;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  font-size: 0.92rem;
+}
+.coach p {
+  margin: 4px 0;
+}
+.river .matching,
+.meld .matching,
+.dora .matching,
+.opponent-hand .matching {
+  outline: 3px solid #ffcb34;
+  opacity: 1;
+  z-index: 2;
+}
+[data-side="left"] .discard-actions,
+[data-side="left"] .special-actions {
+  justify-content: flex-start;
+}
+[data-side="left"] .discard-actions .primary {
+  order: -1;
+}
+[data-side="right"] .special-actions {
+  justify-content: flex-end;
+}

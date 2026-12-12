@@ -1,3 +1,4 @@
+import { callChoices } from "../game/teacher.js";
 import { Lightbulb } from "lucide-react";
 import Tile from "./Tile.jsx";
 import DiscardHints from "./DiscardHints.jsx";
@@ -14,6 +15,8 @@ export default function Hand({
   status,
   onTakeover,
   hint,
+  showCall,
+  toggleCall,
   onToggleHint,
 }) {
   const hand = session.me.shoupai,
@@ -124,12 +127,26 @@ export default function Hand({
         </div>
       ) : null}
       {manual && special.some((a) => a.kind === "call") ? (
-        <p className="call-explanation">
-          鳴くとリーチはできなくなります。役を残せるか考えてから選びましょう。「見送る」も大切な選択です。
-        </p>
+        <div className="call-explanation">
+          {toggleCall && (
+            <button className="button" onClick={toggleCall}>
+              {showCall ? "比較を閉じる" : "鳴きと見送りを比較"}
+            </button>
+          )}
+          {showCall &&
+            callChoices(session.me, actions).map((x) => <p key={x}>{x}</p>)}
+          <p>
+            鳴くとリーチはできなくなります。役を残せるか考えてから選びましょう。「見送る」も大切な選択です。
+          </p>
+        </div>
       ) : null}
       {hint ? (
-        <DiscardHints hint={hint} selected={selected?.token} onSelect={selectHint} />
+        <DiscardHints
+          player={session.me}
+          hint={hint}
+          selected={selected?.token}
+          onSelect={selectHint}
+        />
       ) : null}
     </section>
   );

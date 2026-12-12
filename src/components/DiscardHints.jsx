@@ -1,17 +1,21 @@
+import { explain, defense } from "../game/teacher.js";
 import Tile from "./Tile.jsx";
 import { tileName } from "../game/tiles.js";
 
-export default function DiscardHints({ hint, selected, onSelect }) {
+export default function DiscardHints({ player, hint, selected, onSelect }) {
   const options = [];
   for (const candidate of hint.ranked) {
-    if (options.some(({ p }) => p.slice(0, 2) === candidate.p.slice(0, 2))) continue;
+    if (options.some(({ p }) => p.slice(0, 2) === candidate.p.slice(0, 2)))
+      continue;
     options.push(candidate);
     if (options.length === 3) break;
   }
   const recommended = options[0];
   const current = hint.ranked.find(({ p }) => p === selected) ?? recommended;
   const improvements = current.improvements.filter(({ count }) => count > 0);
-  const currentInOptions = options.some(({ p }) => p.slice(0, 2) === current.p.slice(0, 2));
+  const currentInOptions = options.some(
+    ({ p }) => p.slice(0, 2) === current.p.slice(0, 2),
+  );
 
   return (
     <section className="discard-hints" aria-label="捨てる牌の候補">
@@ -32,19 +36,40 @@ export default function DiscardHints({ hint, selected, onSelect }) {
               </span>
               <strong>{tileName(p)}</strong>
             </span>
-            <span>{shanten === 0 ? "捨てるとテンパイ" : `テンパイまで${shanten}段階`}</span>
-            <small>受け入れ <span className="tile-count">最大{remaining}枚</span></small>
-            {i === 0 ? <small className="suggested">おすすめ</small> : null}
+            <span>
+              {shanten === 0
+                ? "捨てるとテンパイ"
+                : `テンパイまで${shanten}段階`}
+            </span>
+            <small>
+              受け入れ <span className="tile-count">最大{remaining}枚</span>
+            </small>
+            {options[i].score === recommended.score ? (
+              <small className="suggested">おすすめ</small>
+            ) : null}
           </button>
+        ))}
+      </div>
+      <div className="coach">
+        <strong>先生のひとこと</strong>
+        <p>{explain(hint.ranked, current)}</p>
+        {defense(player, current.p).map((x) => (
+          <p key={x}>
+            {tileName(current.p)} → {x}
+          </p>
         ))}
       </div>
       <div className="discard-detail">
         <h3>
-          {tileName(current.p)}を捨てた後の{current.shanten === 0 ? "待ち牌" : "有効牌"}
+          {tileName(current.p)}を捨てた後の
+          {current.shanten === 0 ? "待ち牌" : "有効牌"}
         </h3>
         {!currentInOptions ? (
           <p className="muted">
-            {current.shanten === 0 ? "捨てるとテンパイ" : `テンパイまで${current.shanten}段階`} · 受け入れ 最大{current.remaining}枚
+            {current.shanten === 0
+              ? "捨てるとテンパイ"
+              : `テンパイまで${current.shanten}段階`}{" "}
+            · 受け入れ 最大{current.remaining}枚
           </p>
         ) : null}
         {current.threats > 0 ? (
@@ -64,10 +89,14 @@ export default function DiscardHints({ hint, selected, onSelect }) {
             ))}
           </ul>
         ) : (
-          <p className="muted">見えていない{current.shanten === 0 ? "待ち牌" : "有効牌"}は0枚です。</p>
+          <p className="muted">
+            見えていない{current.shanten === 0 ? "待ち牌" : "有効牌"}は0枚です。
+          </p>
         )}
         <p className="muted">
-          {current.shanten === 0 ? "あがりには役が必要です。ロンにはフリテンの条件もあります。 " : ""}
+          {current.shanten === 0
+            ? "あがりには役が必要です。ロンにはフリテンの条件もあります。 "
+            : ""}
           最大枚数には、相手の手牌や王牌にある分も含みます。
         </p>
       </div>
@@ -76,7 +105,8 @@ export default function DiscardHints({ hint, selected, onSelect }) {
           <summary>今の手牌で狙える役</summary>
           {hint.paths.slice(0, 3).map(({ name, text }) => (
             <p key={name}>
-              <b>{name}</b>{text}
+              <b>{name}</b>
+              {text}
             </p>
           ))}
         </details>
