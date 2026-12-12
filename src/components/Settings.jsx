@@ -2,6 +2,7 @@ import { LEVELS, PRESETS } from "../game/engine.js";
 import { STYLES, CPU_TYPES } from "../game/strategy.js";
 export default function Settings({
   settings,
+  sound,
   onChange,
   onNew,
   onReplay,
@@ -50,7 +51,7 @@ export default function Settings({
         </select>
       </label>
       <fieldset>
-        <legend>画面と音声</legend>
+        <legend>画面</legend>
         {[
           ["size", "手牌"],
           ["font", "文字"],
@@ -67,17 +68,47 @@ export default function Settings({
             </select>
           </label>
         ))}
-        {["dark", "voice"].map((k) => (
-          <label className="switch-label" key={k}>
-            {k === "dark" ? "ダークモード" : "牌の読み上げ・解説の音声ボタン"}
+        <label className="switch-label">
+          ダークモード
+          <input
+            type="checkbox"
+            checked={settings.dark}
+            onChange={(e) => onChange({ dark: e.target.checked })}
+          />
+        </label>
+      </fieldset>
+      <fieldset className="sound-settings">
+        <legend>音の設定</legend>
+        {[
+          ["sfx", "効果音", "牌を選ぶ音、捨てる音、リーチやあがりの合図"],
+          ["bgm", "BGM", "ゆっくり流れるピアノ調の音楽"],
+        ].map(([id, label, description]) => (
+          <label className="switch-label" key={id}>
+            <span>
+              {label}
+              <small>{description}</small>
+            </span>
             <input
               type="checkbox"
-              disabled={k === "voice" && !window.speechSynthesis}
-              checked={settings[k]}
-              onChange={(e) => onChange({ [k]: e.target.checked })}
+              aria-label={label}
+              checked={sound.settings[id]}
+              onChange={(e) => sound.change(id, e.target.checked)}
             />
           </label>
         ))}
+        <small>
+          効果音とBGMはこの端末に保存します。開き直したときは最初の操作で音が出ます。
+        </small>
+        {sound.error && <p role="alert">{sound.error}</p>}
+        <label className="switch-label">
+          牌の読み上げ・解説の音声ボタン
+          <input
+            type="checkbox"
+            checked={settings.voice}
+            disabled={!window.speechSynthesis}
+            onChange={(e) => onChange({ voice: e.target.checked })}
+          />
+        </label>
       </fieldset>
       {settings.cpu === "improved" && (
         <fieldset>

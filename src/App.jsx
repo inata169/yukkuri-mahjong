@@ -1,3 +1,4 @@
+import useSound from "./components/useSound.js";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
   Settings2,
@@ -58,6 +59,7 @@ function boot() {
   return { session: new Session(), notice: "" };
 }
 export default function App() {
+  const sound = useSound();
   const ref = useRef(null);
   if (!ref.current) ref.current = boot();
   const session = ref.current.session;
@@ -108,6 +110,7 @@ export default function App() {
   function step(action) {
     try {
       session.step(action);
+      sound.cue(session.game._event);
       refresh();
     } catch (e) {
       setPaused(true);
@@ -306,6 +309,15 @@ export default function App() {
   return (
     <div
       className="app"
+      onClickCapture={(e) => {
+        sound.unlock();
+        if (
+          e.target.closest(
+            ".your-hand button, .pick-list button, .discard-option",
+          )
+        )
+          sound.cue({ select: true });
+      }}
       data-size={session.settings.size}
       data-side={session.settings.side}
     >
@@ -402,6 +414,11 @@ export default function App() {
           {session.roundEnd ? (
             <section className="result-panel" aria-live="polite">
               <h2>{session.status()}</h2>
+              {end.hule?.baojia === session.seat && (
+                <p className="coach">
+                  あなたの牌で相手がロンしました。これを「放銃（ほうじゅう）」と呼びます。今回はあなたが点を支払います。
+                </p>
+              )}
               {end.hule ? (
                 <>
                   <div className="winning-hand">
@@ -615,6 +632,7 @@ export default function App() {
           {modal.type === "comparison" ? <Comparison /> : null}
           {modal.type === "settings" ? (
             <Settings
+              sound={sound}
               settings={session.settings}
               onChange={updateSettings}
               onNew={newGame}

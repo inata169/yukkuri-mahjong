@@ -1,3 +1,4 @@
+import DealInHelp from "./DealInHelp.jsx";
 import { useEffect, useRef, useState } from "react";
 import ComparisonWorker from "../game/comparison.worker.js?worker&inline";
 import { CPU_TYPES } from "../game/strategy.js";
@@ -65,6 +66,7 @@ export default function Comparison() {
   const number = (n, digits = 2) => n == null ? "—" : n.toFixed(digits);
   const rate = (n) => n == null ? "—" : `${(n * 100).toFixed(1)}%`;
   return <div className="comparison">
+    <DealInHelp/>
     <p>旧CPUと改善版CPUが2人ずつ対戦します。1セットは、同じ山の並びで席を入れ替える2回の東風戦です。</p>
     <p className="muted">両CPUは同じレベルです。レベル3は鳴き、4・5は守備も比較できます。レベル1・2の判断は共通です。</p>
     <fieldset disabled={running} className="comparison-controls">
@@ -97,7 +99,7 @@ export default function Comparison() {
           ["放銃率", (s) => rate(s.dealInRate)],
         ].map(([label, format]) => <tr key={label}><th scope="row">{label}</th>{Object.keys(CPU_TYPES).map((cpu) => <td key={cpu}>{format(result.summary[cpu])}</td>)}</tr>)}</tbody>
       </table>
-      <p className="muted">順位は小さいほど良好。収支は開始時の25,000点との差です。和了率・放銃率は各CPUが参加した局数で計算します。少数の対戦だけでは強さを断定できません。</p>
+      <p className="muted">順位は小さいほど良好。収支は開始時の25,000点との差です。和了率はあがった局、放銃率は相手にロンされた局の割合です。少数の対戦だけでは強さを断定できません。</p>
       <button className="button" onClick={download}>比較結果を書き出す</button>
     </> : null}
     <p className="muted">現在の対局は変更しません。この画面を閉じると比較を終了します。料金は発生しません。</p>

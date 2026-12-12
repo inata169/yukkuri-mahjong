@@ -1,3 +1,4 @@
+import Defense from "./Defense.jsx";
 import { position } from "../game/simulation.js";
 import ComparePicker from "./ComparePicker.jsx";
 import { uniqueCuts, suggestedCuts } from "../game/picks.js";
@@ -24,6 +25,13 @@ export default function DiscardHints({
 
   return (
     <section className="discard-hints" aria-label="捨てる牌の候補">
+      {cuts.length > 1 && (
+        <Defense
+          key={JSON.stringify(position(player))}
+          player={player}
+          cuts={cuts}
+        />
+      )}
       <h2>捨てる牌の候補</h2>
       <p className="muted">候補を押すと、対応する手牌を選べます。</p>
       <div className="discard-options">

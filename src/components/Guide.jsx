@@ -1,3 +1,4 @@
+import DealInHelp from "./DealInHelp.jsx";
 export default function Guide() {
   const rows = [
     [
@@ -47,6 +48,7 @@ export default function Guide() {
       <p>
         まずは「リーチ」「タンヤオ」「役牌」の3つから。すべての役を一度に覚える必要はありません。
       </p>
+      <DealInHelp/>
       <div className="guide-list">
         {rows.map(([name, han, text]) => (
           <article key={name}>

@@ -1,3 +1,4 @@
+import DealInHelp from "./DealInHelp.jsx";
 import { useState } from "react";
 import { Awards, MonthGraph, Backup } from "./Progress.jsx";
 import { historyStorage } from "../game/backup.js";
@@ -52,6 +53,7 @@ export default function Records() {
     last = rows.slice(-20);
   return (
     <div className="records">
+      <DealInHelp/>
       <Awards records={records} practice={practice} />
       <Backup onChange={() => refresh((n) => n + 1)} />
       <div className="filters">
@@ -116,7 +118,7 @@ export default function Records() {
             ))}
           </div>
           <small>
-            各対局の左が和了率（緑）、右が放銃率（橙）。上端は100%です。
+            左はあがった局の割合（和了率・緑）、右はロンされた局の割合（放銃率・橙）。上端は100%です。
           </small>
           <details>
             <summary>直近の対局別成績と振り返り</summary>
