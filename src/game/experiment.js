@@ -2,6 +2,15 @@ import { simulations, estimates, analysisVersion } from "./simulation.js";
 import { tileName } from "./tiles.js";
 
 export function labels({ mode, choices }) {
+  if (mode === "review")
+    return choices.map(
+      (p, i) =>
+        (i ? "別案" : "実戦") +
+        " · " +
+        tileName(p) +
+        "切り" +
+        (p.endsWith("*") ? " リーチ" : ""),
+    );
   const actions =
     mode === "riichi"
       ? ["ダマ", "リーチ"]

@@ -312,7 +312,12 @@ export function* simulations(
     choices.length < 1 ||
     choices.length > 3 ||
     !["uniform", "inferred"].includes(model) ||
-    !["discard", "riichi", "defense"].includes(mode) ||
+    !["discard", "riichi", "defense", "review"].includes(mode) ||
+    (mode === "review" &&
+      (choices.length !== 2 ||
+        choices.some(
+          (p) => typeof p !== "string" || !/^[mpsz]\d_?\*?$/.test(p),
+        ))) ||
     (policies.length && choices.length !== 2) ||
     (mode === "riichi" && choices[0] !== choices[1])
   )
@@ -321,7 +326,13 @@ export function* simulations(
     pool = unseen(pos);
   for (let i = resume.done ?? 0; i < count; i++) {
     const draw = sample(pos, pool, next, model);
-    const row = choices.map((p, j) => rollout(pos, draw, p, policies[j]));
+    const row = choices.map((p, j) => {
+      // Compare the two actual first moves, including a declaration on
+      // either side. Later moves use the same standard policy.
+      if (mode === "review" && p.endsWith("*"))
+        return rollout(pos, draw, p.slice(0, -1), "riichi");
+      return rollout(pos, draw, p, policies[j]);
+    });
     resume.state = next.checkpoint();
     resume.done = i + 1;
     yield row;

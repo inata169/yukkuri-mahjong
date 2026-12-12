@@ -29,11 +29,11 @@ import Convergence from "./Convergence.jsx";
 
 const sizes = [30, 100, 500, 1000];
 const se = (x) => (x == null ? "保留" : number(x) + "点");
-export default function Analysis({ player, options, cuts, selected }) {
+export default function Analysis({ player, options, cuts, selected, review }) {
   const worker = useRef(null);
   const [seed, setSeed] = useState("42"),
     [count, setCount] = useState(30),
-    [mode, setMode] = useState("discard"),
+    [mode, setMode] = useState(review ? "review" : "discard"),
     [model, setModel] = useState("inferred"),
     [target, setTarget] = useState(0),
     [status, setStatus] = useState(""),
@@ -53,11 +53,12 @@ export default function Analysis({ player, options, cuts, selected }) {
         .p,
   );
   const choices =
-    mode === "discard"
+    review ??
+    (mode === "discard"
       ? options.map((c) => c.p)
       : mode === "riichi"
         ? [declaration, declaration]
-        : [push, fold];
+        : [push, fold]);
   const names = labels({ choices, mode });
   const max = target ? 1000 : count;
   useEffect(
@@ -141,26 +142,33 @@ export default function Analysis({ player, options, cuts, selected }) {
         if (!e.currentTarget.open && worker.current) stop("停止しました");
       }}
     >
-      <summary>じっくり解析</summary>
+      <summary>{review ? "期待収支の差を解析" : "じっくり解析"}</summary>
       <fieldset disabled={running} className="experiment">
         <legend>比較条件</legend>
-        <label>
-          比べる内容
-          <select
-            aria-label="比べる内容"
-            value={mode}
-            onChange={(e) => {
-              setMode(e.target.value);
-              reset();
-            }}
-          >
-            <option value="discard">打牌ごとの収支</option>
-            <option value="riichi" disabled={!ready.length}>
-              リーチとダマテン
-            </option>
-            <option value="defense">押す・降りる</option>
-          </select>
-        </label>
+        {review ? (
+          <p>
+            {names.join(" ／ ")}
+            。当時の自分の手牌と公開情報から仮の山と相手の手牌を作り、両方に共通で使います。初手のリーチ宣言を反映します。見送った場合も、次巡以降にCPUがリーチすることがあります。
+          </p>
+        ) : (
+          <label>
+            比べる内容
+            <select
+              aria-label="比べる内容"
+              value={mode}
+              onChange={(e) => {
+                setMode(e.target.value);
+                reset();
+              }}
+            >
+              <option value="discard">打牌ごとの収支</option>
+              <option value="riichi" disabled={!ready.length}>
+                リーチとダマテン
+              </option>
+              <option value="defense">押す・降りる</option>
+            </select>
+          </label>
+        )}
         {mode === "discard" && (
           <p>
             {names.join(" ／ ")}
@@ -311,6 +319,7 @@ export default function Analysis({ player, options, cuts, selected }) {
           <Convergence series={data.series} names={names} />
           <small>
             基準は{names[0]}です。
+            {review && "差は別案から実戦の平均収支を引いた値です。"}
             {target
               ? "差の区間は100組ごとに表示し、複数回の判定と候補数を考慮して補正します。"
               : "括弧内は近似95%信頼区間です。"}

@@ -20,6 +20,8 @@ import Settings from "./components/Settings.jsx";
 import Guide from "./components/Guide.jsx";
 import { Match } from "./components/Tile.jsx";
 import Tile from "./components/Tile.jsx";
+import Tutor from "./components/Tutor.jsx";
+import { archiveLesson, clearLessons, summaryOf } from "./game/tutor.js";
 import Records from "./components/Records.jsx";
 import { archive, record } from "./game/records.js";
 import Comparison from "./components/Comparison.jsx";
@@ -136,6 +138,14 @@ export default function App() {
         } catch {
           setNotice("対局成績を保存できませんでした。");
         }
+      if (session.finished)
+        try {
+          archiveLesson(localStorage, session);
+        } catch {
+          setNotice(
+            "復習データを保存できませんでした。「家庭教師」で保存済みの問題を管理できます。",
+          );
+        }
       saveError.current = false;
     } catch {
       if (!saveError.current) {
@@ -162,6 +172,15 @@ export default function App() {
     document.addEventListener("visibilitychange", fn);
     return () => document.removeEventListener("visibilitychange", fn);
   }, []);
+  function forgetLessons() {
+    if (session.finished && !ref.current.blockSave) {
+      const copy = Session.load(session.save());
+      copy.forgetLessons();
+      localStorage.setItem(SAVE_KEY, copy.save());
+      session.forgetLessons();
+    }
+    clearLessons(localStorage);
+  }
   function newGame() {
     ref.current.session = new Session({ ...session.settings, length }, preset);
     setMode("manual");
@@ -246,25 +265,27 @@ export default function App() {
     m = g.model,
     end = g._event;
   const title =
-    modal?.type === "records"
-      ? "対局成績"
-      : modal?.type === "settings"
-        ? "練習設定"
-        : modal?.type === "comparison"
-          ? "CPUの自動対戦・比較"
-          : modal?.type === "guide"
-            ? "役の手引き"
-            : modal?.type === "prompt"
-              ? "AIに相談する文章"
-              : modal?.type === "why"
-                ? "あがるための条件"
-                : modal?.type === "player"
-                  ? `${m.player[m.player_id[modal.seat]]}の牌`
-                  : modal?.type === "wall"
-                    ? "山の残り牌"
-                    : modal?.type === "review"
-                      ? "この局の振り返り"
-                      : "";
+    modal?.type === "tutor"
+      ? "麻雀の家庭教師"
+      : modal?.type === "records"
+        ? "対局成績"
+        : modal?.type === "settings"
+          ? "練習設定"
+          : modal?.type === "comparison"
+            ? "CPUの自動対戦・比較"
+            : modal?.type === "guide"
+              ? "役の手引き"
+              : modal?.type === "prompt"
+                ? "AIに相談する文章"
+                : modal?.type === "why"
+                  ? "あがるための条件"
+                  : modal?.type === "player"
+                    ? `${m.player[m.player_id[modal.seat]]}の牌`
+                    : modal?.type === "wall"
+                      ? "山の残り牌"
+                      : modal?.type === "review"
+                        ? "この局の振り返り"
+                        : "";
   return (
     <div
       className="app"
@@ -280,6 +301,12 @@ export default function App() {
           </div>
         </div>
         <nav aria-label="メニュー">
+          <button
+            className="header-button"
+            onClick={() => setModal({ type: "tutor" })}
+          >
+            家庭教師
+          </button>
           <button
             className="header-button"
             onClick={() => setModal({ type: "records" })}
@@ -394,6 +421,22 @@ export default function App() {
                   ))}
                 </div>
               ) : null}
+              {session.finished && (
+                <div className="coach">
+                  <strong>麻雀の家庭教師</strong>
+                  {summaryOf(session.tutor).cards.map((card, i) => (
+                    <p key={i}>
+                      {card.round} ・ {card.turn}巡目　{card.reason}
+                    </p>
+                  ))}
+                  <button
+                    className="button primary"
+                    onClick={() => setModal({ type: "tutor" })}
+                  >
+                    何切る？で復習する
+                  </button>
+                </div>
+              )}
               {session.finished && session.highlights.length > 0 && (
                 <details className="coach">
                   <summary>この対局の見直し候補（各局1手まで）</summary>
@@ -543,6 +586,12 @@ export default function App() {
       </footer>
       {modal ? (
         <Modal title={title} onClose={() => setModal(null)}>
+          {modal.type === "tutor" && (
+            <Tutor
+              current={session.finished ? session.matchId : null}
+              onClear={forgetLessons}
+            />
+          )}
           {modal.type === "records" && <Records />}
           {modal.type === "comparison" ? <Comparison /> : null}
           {modal.type === "settings" ? (
