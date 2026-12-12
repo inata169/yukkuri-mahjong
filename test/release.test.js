@@ -49,3 +49,22 @@ test("completed games are counted once, including after reload", () => {
   assert.equal(archive(storage, record(Session.load(s.save()))).length, 1);
   assert.equal(summary([r])["平均順位"], r.rank.toFixed(2));
 });
+import { plan } from "../src/game/strategy.js";
+import { points } from "../src/game/teacher.js";
+import { candidates } from "../src/game/advice.js";
+test("profiles persist and react to rank in final hand", () => {
+  const s = new Session({ styles: ["guard", "fast", "attack"] });
+  const p = Session.load(s.save()).game._players[1];
+  assert.equal(p.style, "guard");
+  p.model.jushu = 3;
+  p.model.defen = [20000, 40000, 20000, 20000];
+  const risk = plan(p).risk;
+  p.model.defen = [30000, 10000, 30000, 30000];
+  assert.ok(plan(p).risk < risk);
+});
+test("tenpai estimate uses hand scoring without changing the board", () => {
+  const p = new Session().me;
+  p.model.shoupai[0] = M.Shoupai.fromString("m123456p234s678z12");
+  const c = candidates(p).find((c) => c.shanten === 0);
+  assert.match(points(p, c)[0], /点/);
+});

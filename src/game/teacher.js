@@ -119,3 +119,23 @@ export function callChoices(player, actions) {
       );
     });
 }
+export function points(player, c) {
+  if (c.shanten !== 0) return [];
+  const hand = player.shoupai.clone().dapai(c.p);
+  const param = M.Util.hule_param({
+    menfeng: player._menfeng,
+    zhuangfeng: player.model.zhuangfeng,
+    baopai: player.shan.baopai,
+    rule: player._rule,
+  });
+  return c.improvements
+    .filter((x) => x.count)
+    .map(({ tile }) => {
+      const result = M.Util.hule(hand.clone().zimo(tile), null, param);
+      return (
+        tileName(tile) +
+        " " +
+        (result?.defen ? result.defen.toLocaleString() + "点" : "役なし")
+      );
+    });
+}

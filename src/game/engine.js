@@ -3,12 +3,15 @@ import { candidates, yakuPaths, makePrompt } from "./advice.js";
 import { tileName, meldName, WINDS, parseTiles } from "./tiles.js";
 import {
   CPU_TYPES,
+  STYLES,
+  plan,
   improvedCandidates,
   chooseImprovedCall,
 } from "./strategy.js";
 
 export const DEFAULT_SETTINGS = {
   cpu: "improved",
+  styles: ["standard", "standard", "standard"],
   side: "right",
   level: 2,
   hints: "ask",
@@ -43,10 +46,11 @@ function hash(text) {
 }
 
 class TrainingPlayer extends M.Player {
-  constructor(level, cpu = "legacy") {
+  constructor(level, cpu = "legacy", style = "standard") {
     super();
     this.level = level;
     this.cpu = cpu;
+    this.style = style;
   }
   chooseDiscard() {
     const a =
@@ -57,6 +61,7 @@ class TrainingPlayer extends M.Player {
     const c = this.level === 1 ? (n % 3 === 0 ? a[n % a.length] : a[0]) : a[0];
     const riichi =
       this.level >= 2 &&
+      !(this.cpu === "improved" && plan(this).risk > 1.4 && c.risk > 0) &&
       this.allow_lizhi(this.shoupai, c.p) &&
       (this.level < 5 ||
         !this.model.shoupai.some((s, i) => i !== this._menfeng && s.lizhi) ||
@@ -159,6 +164,7 @@ class TrainingGame extends M.Game {
           new TrainingPlayer(
             i === 0 && !options.cpuById ? 5 : settings.level,
             options.cpuById?.[i] || settings.cpu,
+            options.cpuById ? "standard" : settings.styles[i - 1],
           ),
       ),
       EMPTY,
@@ -463,6 +469,9 @@ export class Session {
     const session = Object.create(Session.prototype);
     session.settings = { ...DEFAULT_SETTINGS, cpu: "legacy", ...s.settings };
     if (
+      !Array.isArray(session.settings.styles) ||
+      session.settings.styles.length !== 3 ||
+      !session.settings.styles.every((x) => Object.hasOwn(STYLES, x)) ||
       !["left", "right"].includes(session.settings.side) ||
       !Object.hasOwn(CPU_TYPES, session.settings.cpu) ||
       ![1, 2, 3, 4, 5].includes(session.settings.level) ||
@@ -525,11 +534,14 @@ export class Session {
       const player = g._players[id];
       const level = id === 0 ? 5 : this.settings.level;
       if (
+        (player.style || "standard") ===
+          (this.settings.styles[id - 1] || "standard") &&
         player.level === level &&
         (player.cpu || "legacy") === this.settings.cpu
       )
         continue;
       player.level = level;
+      player.style = this.settings.styles[id - 1] || "standard";
       player.cpu = this.settings.cpu;
       // Replies are already queued when a snapshot is taken. Reconsider only
       // decisions, never replay the event that updated the player's board.

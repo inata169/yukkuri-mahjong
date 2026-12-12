@@ -58,9 +58,11 @@ function valueUnits(player, hand) {
 }
 
 export function improvedCandidates(player, level = 5) {
-  if (level < 4) return candidates(player, level);
+  const profile = plan(player);
+  if (level < 4 && (!player.style || player.style === "standard"))
+    return candidates(player, level);
   const seen = visibleCounts(player);
-  return candidates(player, 4)
+  return candidates(player, Math.min(4, level))
     .map((candidate) => {
       const hand = player.shoupai.clone().dapai(candidate.p);
       const priority =
@@ -71,7 +73,15 @@ export function improvedCandidates(player, level = 5) {
         priority *
         (level === 4 ? 0.65 : 1) *
         (valueUnits(player, hand) >= 3 ? 0.75 : 1);
-      return { ...candidate, risk, score: candidate.score - penalty };
+      return {
+        ...candidate,
+        risk,
+        score:
+          candidate.score -
+          penalty * profile.risk +
+          profile.value * valueUnits(player, hand) +
+          profile.speed * candidate.remaining,
+      };
     })
     .sort((a, b) => b.score - a.score || a.p.localeCompare(b.p));
 }
@@ -115,7 +125,12 @@ export function chooseImprovedCall(player, tile, level) {
   const passScore = -M.Util.xiangting(player.shoupai) * 100 + remaining;
   const openingCost = player.shoupai.menqian ? 24 : 8;
   let best = null,
-    bestScore = passScore + openingCost;
+    bestScore =
+      passScore +
+      openingCost +
+      plan(player).cost +
+      plan(player).value * valueUnits(player, player.shoupai) +
+      plan(player).speed * remaining;
   for (const meld of melds) {
     const hand = player.shoupai.clone().fulou(meld);
     const hasYaku = yakuPaths(
@@ -135,4 +150,34 @@ export function chooseImprovedCall(player, tile, level) {
     }
   }
   return best;
+}
+
+export const STYLES = {
+  standard: "従来どおり",
+  balanced: "バランス型",
+  guard: "守備型",
+  attack: "攻撃型",
+  fast: "速攻型",
+  value: "高打点型",
+};
+export function plan(player) {
+  const style = player.style || "standard";
+  if (style === "standard") return { risk: 1, cost: 0, value: 0, speed: 0 };
+  const m = player.model,
+    own = m.defen[m.player_id[player._menfeng]],
+    scores = m.defen.slice().sort((a, b) => b - a);
+  const last = m.zhuangfeng + 1 === player._rule.場数 && m.jushu === 3;
+  const lead = last && own > scores[1],
+    behind = last && own < scores[2],
+    big = behind && scores[2] - own >= 5200;
+  return {
+    risk:
+      ({ guard: 1.65, attack: 0.42, fast: 0.78 }[style] || 1) *
+      (lead ? 1.6 : behind ? 0.4 : 1),
+    cost:
+      ({ guard: 18, attack: 9, fast: -26, value: 48 }[style] || 0) +
+      (big ? 42 : lead ? -12 : 0),
+    value: (style === "value" ? 22 : 0) + (big ? 16 : 0),
+    speed: style === "fast" ? 0.6 : 0,
+  };
 }

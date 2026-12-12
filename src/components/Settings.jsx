@@ -1,5 +1,5 @@
 import { LEVELS, PRESETS } from "../game/engine.js";
-import { CPU_TYPES } from "../game/strategy.js";
+import { STYLES, CPU_TYPES } from "../game/strategy.js";
 export default function Settings({
   settings,
   onChange,
@@ -49,6 +49,35 @@ export default function Settings({
           <option value="off">ヒントなし</option>
         </select>
       </label>
+      {settings.cpu === "improved" && (
+        <fieldset>
+          <legend>相手の打ち方</legend>
+          {settings.styles.map((style, i) => (
+            <label key={i}>
+              {["こはる", "あおい", "ひなた"][i]}
+              <select
+                value={style}
+                onChange={(e) =>
+                  onChange({
+                    styles: settings.styles.map((x, j) =>
+                      i === j ? e.target.value : x,
+                    ),
+                  })
+                }
+              >
+                {Object.entries(STYLES).map(([v, label]) => (
+                  <option key={v} value={v}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <small>
+            「従来どおり」以外ではオーラスの順位・点差を考慮します。鳴きはレベル3からです。
+          </small>
+        </fieldset>
+      )}
       <fieldset>
         <legend>CPUの強さ</legend>
         <div className="levels">

@@ -1,4 +1,4 @@
-import { explain, defense } from "../game/teacher.js";
+import { points, explain, defense } from "../game/teacher.js";
 import Tile from "./Tile.jsx";
 import { tileName } from "../game/tiles.js";
 
@@ -59,6 +59,15 @@ export default function DiscardHints({ player, hint, selected, onSelect }) {
           </p>
         ))}
       </div>
+      {current.shanten === 0 && improvements.length > 0 && (
+        <div className="coach">
+          <strong>ツモ和了時の打点目安</strong>
+          <p>{points(player, current).join(" ／ ")}</p>
+          <small>
+            通常牌でのツモ。リーチ・裏ドラ・本場・供託・特殊な状況を除きます。
+          </small>
+        </div>
+      )}
       <div className="discard-detail">
         <h3>
           {tileName(current.p)}を捨てた後の
