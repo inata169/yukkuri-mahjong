@@ -1,3 +1,4 @@
+import { position } from "../game/simulation.js";
 import Analysis from "./Analysis.jsx";
 import { speak } from "../game/speech.js";
 import { points, explain, defense } from "../game/teacher.js";
@@ -70,7 +71,12 @@ export default function DiscardHints({
         )}
         <p>{explain(hint.ranked, current)}</p>
         {defense(player, current.p).map((x) => (
-          <p key={x}>
+          <p
+            className={
+              x.includes("◎") ? "safe" : x.includes("△") ? "caution" : "unknown"
+            }
+            key={x}
+          >
             {tileName(current.p)} → {x}
           </p>
         ))}
@@ -80,7 +86,7 @@ export default function DiscardHints({
           <strong>ツモ和了時の打点目安</strong>
           <p>{points(player, current).join(" ／ ")}</p>
           <small>
-            通常牌でのツモ。リーチ・裏ドラ・本場・供託・特殊な状況を除きます。
+            赤5は別表示。リーチ・裏ドラ・本場・供託・特殊な状況を除きます。
           </small>
         </div>
       )}
@@ -100,7 +106,7 @@ export default function DiscardHints({
         {current.threats > 0 ? (
           <p className="muted">
             {current.safe
-              ? "リーチしている相手全員の現物です。"
+              ? "リーチしている相手全員に通る牌です。"
               : "リーチしている相手への安全が確認できていません。"}
           </p>
         ) : null}
@@ -138,11 +144,7 @@ export default function DiscardHints({
       ) : null}
       {options.length > 1 && (
         <Analysis
-          key={JSON.stringify([
-            player.shoupai.toString(),
-            player.shan.paishu,
-            options.map((o) => o.p),
-          ])}
+          key={JSON.stringify([position(player), options.map((o) => o.p)])}
           player={player}
           options={options}
         />

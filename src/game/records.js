@@ -17,6 +17,7 @@ export function record(s) {
     roles: [],
     moves: s.moves,
     hints: s.hintsUsed,
+    highlights: s.highlights.slice(),
   };
   for (const events of log) {
     const seat = (8 - qijia - events[0].qipai.jushu) % 4;
@@ -30,13 +31,51 @@ export function record(s) {
     }
     if (events.some((e) => e.hule?.baojia === seat)) row.losses++;
     if (events.some((e) => e.fulou?.l === seat)) row.calls++;
-    if (events.some((e) => e.dapai?.l === seat && e.dapai.p.endsWith("*")))
+    const declaration = events.findIndex(
+      (e) => e.dapai?.l === seat && e.dapai.p.endsWith("*"),
+    );
+    if (
+      declaration >= 0 &&
+      !events[declaration + 1]?.hule &&
+      events[declaration + 1]?.pingju?.name !== "三家和"
+    )
       row.riichi++;
   }
   return row;
 }
 export function archive(storage, row) {
   const rows = JSON.parse(storage.getItem(key) || "[]");
+  if (
+    !Array.isArray(rows) ||
+    !rows.every(
+      (r) =>
+        r &&
+        typeof r.id === "string" &&
+        typeof r.date === "string" &&
+        ["練習", "通常"].includes(r.mode) &&
+        [1, 2, 3, 4, 5, "混合"].includes(r.level) &&
+        Array.isArray(r.roles) &&
+        r.roles.every((x) => typeof x === "string") &&
+        Number.isFinite(r.score) &&
+        r.rounds > 0 &&
+        [
+          r.wins,
+          r.losses,
+          r.riichi,
+          r.calls,
+          r.moves,
+          r.hints,
+          r.high,
+          r.rounds,
+        ].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+        r.hints <= r.moves &&
+        [1, 2, 3, 4].includes(r.rank) &&
+        (!r.highlights ||
+          (Array.isArray(r.highlights) &&
+            r.highlights.every((x) => typeof x === "string"))),
+    )
+  )
+    throw Error("成績データが不正です");
   if (row && !rows.some((r) => r.id === row.id)) {
     rows.push(row);
     storage.setItem(key, JSON.stringify(rows));

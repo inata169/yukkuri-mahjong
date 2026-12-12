@@ -31,3 +31,17 @@ export function meldName(m) {
       ? "ポン"
       : "チー";
 }
+
+// Standard 136-tile set in stable order, including one red five per suit.
+export function fullSet() {
+  const tiles = [];
+  for (const s of "mpsz")
+    for (let n = 1; n <= (s === "z" ? 7 : 9); n++) {
+      for (let k = 0; k < 4; k++)
+        tiles.push(s + (s !== "z" && n === 5 && !k ? 0 : n));
+    }
+  return tiles;
+}
+export function byScore(a, b) {
+  return b.score - a.score || (a.p === b.p ? 0 : a.p < b.p ? -1 : 1);
+}

@@ -1,5 +1,6 @@
-import { M, Session } from "./engine.js";
-import { handTiles, normalize, parseTiles } from "./tiles.js";
+import { M, simulationGame } from "./engine.js";
+import { pcg32, shuffle, freshSeed } from "./random.js";
+import { fullSet, handTiles, normalize, parseTiles } from "./tiles.js";
 
 // Whitelist the public view. Neither Session nor a game snapshot crosses the worker boundary.
 export function position(player) {
@@ -9,7 +10,16 @@ export function position(player) {
     own: player.shoupai.toString(),
     rivers: m.he.map((h) => h._pai.slice()),
     melds: m.shoupai.map((h) => h._fulou.slice()),
-    ready: m.shoupai.map((h) => h.lizhi),
+    ready: m.shoupai.map((h) => !!h.lizhi),
+    declarations: m.shoupai.map((h, i) => {
+      if (!h.lizhi) return null;
+      const r = player.riichiInfo?.[i];
+      return {
+        double: !!r?.double,
+        ippatsu: !!r?.ippatsu,
+        passed: r?.passed.slice() ?? [],
+      };
+    }),
     dora: player.shan.baopai.slice(),
     left: player.shan.paishu,
     defen: m.defen.slice(),
@@ -21,7 +31,7 @@ export function position(player) {
   };
 }
 export function unseen(pos) {
-  const pool = new M.Shan(M.rule())._pai.sort();
+  const pool = fullSet();
   const visible = [
     ...handTiles(M.Shoupai.fromString(pos.own)),
     ...pos.rivers.flat().filter((p) => !/[+=-]$/.test(p)),
@@ -34,13 +44,6 @@ export function unseen(pos) {
     pool.splice(index, 1);
   }
   return pool;
-}
-function shuffle(a, random) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }
 // Approximate riichi by constructing complete groups and sampling a tenpai remainder.
 function readyTiles(pool, melds, random) {
@@ -90,21 +93,32 @@ function readyTiles(pool, melds, random) {
   }
   throw Error("リーチ手を生成できませんでした。再度お試しください。");
 }
-export function sample(pos, pool, random = Math.random) {
+function kanCounts(pos) {
+  return pos.melds.map(
+    (ms) => ms.filter((x) => x.match(/\d/g).length === 4).length,
+  );
+}
+export function sample(pos, pool, random = pcg32(freshSeed())) {
   const bag = shuffle(pool.slice(), random),
     hands = [];
-  for (const ready of [true, false])
-    pos.melds.forEach((melds, i) => {
-      if (i === pos.seat || pos.ready[i] !== ready) return;
-      hands[i] = ready
-        ? readyTiles(bag, melds, random)
-        : bag.splice(0, 13 - 3 * melds.length);
-    });
+  const seats = shuffle(
+    [0, 1, 2, 3].filter((i) => i !== pos.seat),
+    random,
+  );
+  for (const i of seats.sort(
+    (a, b) => Number(pos.ready[b]) - Number(pos.ready[a]),
+  )) {
+    const melds = pos.melds[i],
+      ready = pos.ready[i];
+    hands[i] = ready
+      ? readyTiles(bag, melds, random)
+      : bag.splice(0, 13 - 3 * melds.length);
+  }
   shuffle(bag, random);
-  pos.dora
-    .slice()
-    .reverse()
-    .forEach((p, i) => bag.splice(4 + i, 0, p));
+  // Shan.gangzimo() shifts one tile off the FRONT for each kan. The
+  // original indicator is now at 4 - kans, then later indicators follow it.
+  const kans = kanCounts(pos).reduce((a, b) => a + b, 0);
+  pos.dora.forEach((p, i) => bag.splice(4 - kans + i, 0, p));
   if (bag.length !== pos.left + 14) throw Error("山の残り枚数が合いません");
   return { hands, wall: bag };
 }
@@ -117,9 +131,8 @@ function river(tiles) {
   return h;
 }
 // Build a synthetic round. Core and each CPU get independent boards, as in live play.
-export function rollout(pos, draw, discard) {
-  const session = new Session({ level: 3, length: pos.length });
-  const g = session.game,
+export function startRound(pos, draw) {
+  const g = simulationGame(pos.length),
     m = g.model,
     l = pos.seat;
   const ids = pos.rivers.map((_, i) => (i + 4 - l) % 4);
@@ -153,12 +166,20 @@ export function rollout(pos, draw, discard) {
   const wall = m.shan;
   wall._pai = draw.wall.slice();
   wall._baopai = pos.dora.slice();
-  wall._fubaopai = wall._pai.slice(9, 9 + pos.dora.length);
+
   g._changbang = pos.changbang;
-  g._lizhi = pos.ready.map(Number);
-  g._n_gang = pos.melds.map(
-    (ms) => ms.filter((x) => x.match(/\d/g).length === 4).length,
+  g._lizhi = pos.ready.map((ready, i) =>
+    ready ? (pos.declarations[i]?.double ? 2 : 1) : 0,
   );
+  g._yifa = pos.declarations.map((r) => Number(!!r?.ippatsu));
+  g._n_gang = kanCounts(pos);
+  // After an open kan the last indicator may still be pending until discard.
+  const kans = g._n_gang.reduce((a, b) => a + b, 0);
+  if (kans === pos.dora.length) {
+    wall._weikaigang = true;
+    g._gang = pos.melds[l].find((x) => x.match(/\d/g).length === 4);
+  }
+  wall._fubaopai = wall._pai.slice(9 - kans, 9 - kans + pos.dora.length);
   g._diyizimo = pos.rivers.flat().length < 4 && !pos.melds.flat().length;
   g._fengpai =
     g._diyizimo &&
@@ -168,12 +189,21 @@ export function rollout(pos, draw, discard) {
         (p) =>
           /^z[1-4]/.test(p) && p.slice(0, 2) === pos.rivers[0][0]?.slice(0, 2),
       );
+  g._dapai = pos.rivers[l - 1]?.at(-1) ?? null;
   g._neng_rong = m.shoupai.map(
-    (h, i) => i === l || !M.Util.tingpai(h).some((t) => m.he[i].find(t)),
+    (h, i) =>
+      i === l ||
+      M.Util.xiangting(h) !== 0 ||
+      !M.Util.tingpai(h).some(
+        (t) => m.he[i].find(t) || pos.declarations[i]?.passed.includes(t),
+      ),
   );
   for (const [seat, id] of ids.entries()) {
     const p = g._players[id];
     p._menfeng = seat;
+    p.riichiInfo = pos.declarations.map((r) =>
+      r ? { ...r, passed: r.passed.slice() } : null,
+    );
     install(p.model, seat);
     p.shan.paishu = pos.left;
     p.shan.baopai = pos.dora.slice();
@@ -181,9 +211,15 @@ export function rollout(pos, draw, discard) {
     p._n_gang = g._n_gang.reduce((a, b) => a + b, 0);
     p._diyizimo = g._diyizimo && !pos.rivers[seat].length;
   }
+  return g;
+}
+export function rollout(pos, draw, discard) {
+  const g = startRound(pos, draw),
+    m = g.model,
+    l = pos.seat;
   g.dapai(discard);
   for (let i = 0; i < 400; i++) {
-    if (session.roundEnd) {
+    if (g._status === "pingju" || g._status === "hule") {
       const event = g._event.hule;
       if (event && g._hule.length) {
         g.reply_hule();
@@ -203,23 +239,63 @@ export function rollout(pos, draw, discard) {
   }
   throw Error("局の進行が上限に達しました");
 }
+// Wilson score interval for each Bernoulli outcome, including zero events.
+export function wilson(hits, n) {
+  const z = 1.959963984540054,
+    p = hits / n,
+    z2 = z * z;
+  const center = (hits + z2 / 2) / (n + z2),
+    half = (z * Math.sqrt(hits * (1 - p) + z2 / 4)) / (n + z2);
+  return [
+    hits === 0 ? 0 : Math.max(0, center - half),
+    hits === n ? 1 : Math.min(1, center + half),
+  ];
+}
+function meanEstimate(xs) {
+  const n = xs.length,
+    avg = xs.reduce((a, b) => a + b, 0) / n;
+  const ss = xs.reduce((sum, x) => sum + (x - avg) ** 2, 0);
+  const se = n < 2 ? null : Math.sqrt(ss / (n * (n - 1)));
+  return { avg, se, half: n >= 30 && se > 0 ? 1.96 * se : null };
+}
 export function estimates(rows) {
   const n = rows.length;
   if (!n) return [];
-  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / n;
   return rows[0].map((_, i) => {
-    const diff = rows.map((row) => row[i].net - row[0].net),
-      delta = mean(diff);
-    const variance =
-      diff.reduce((sum, d) => sum + (d - delta) ** 2, 0) / (n - 1);
-    const half =
-      n >= 30 && variance > 0 ? 1.96 * Math.sqrt(variance / n) : null;
+    const outcomes = rows.map((r) => r[i]);
+    const wins = outcomes.filter((x) => x.win).length,
+      losses = outcomes.filter((x) => x.loss).length;
+    const profit = meanEstimate(outcomes.map((x) => x.net));
+    const paired = meanEstimate(rows.map((row) => row[i].net - row[0].net));
     return {
-      net: mean(rows.map((r) => r[i].net)),
-      win: mean(rows.map((r) => +r[i].win)),
-      loss: mean(rows.map((r) => +r[i].loss)),
-      delta,
-      half,
+      win: wins / n,
+      loss: losses / n,
+      win95: wilson(wins, n),
+      loss95: wilson(losses, n),
+      net: profit.avg,
+      se: profit.se,
+      netHalf: profit.half,
+      delta: paired.avg,
+      pairedSE: paired.se,
+      half: paired.half,
     };
   });
+}
+export const analysisVersion = "pcg32-xsh-rr-crn-v1";
+export function* simulations({ pos, choices, seed, count }) {
+  if (
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > 1000 ||
+    !Array.isArray(choices) ||
+    choices.length < 1 ||
+    choices.length > 3
+  )
+    throw Error("解析条件が不正です");
+  const next = pcg32(seed),
+    pool = unseen(pos);
+  for (let i = 0; i < count; i++) {
+    const draw = sample(pos, pool, next);
+    yield choices.map((p) => rollout(pos, draw, p));
+  }
 }

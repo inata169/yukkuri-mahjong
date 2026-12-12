@@ -1788,3 +1788,108 @@ select {
 .rates .pair i + i {
   background: #cd643c;
 }
+.analysis .filters {
+  align-items: end;
+}
+[data-theme="dark"] .analysis input,
+[data-theme="dark"] .filters select {
+  background: #2c4350;
+  color: #f7fcff;
+}
+@media (max-width: 820px) and (min-width: 541px) {
+  .hand-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--surface);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  }
+}
+.analysis input {
+  display: block;
+  width: 9em;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.analysis input[aria-invalid="true"] {
+  border-color: #df7242;
+}
+.coach .safe {
+  color: #07563c;
+}
+.coach .caution {
+  color: #794507;
+}
+.coach .unknown {
+  color: #972a27;
+}
+[data-theme="dark"] .coach .safe {
+  color: #a0ffda;
+}
+[data-theme="dark"] .coach .caution {
+  color: #ffdc89;
+}
+[data-theme="dark"] .coach .unknown {
+  color: #ffc1b6;
+}
+[data-theme="dark"] .guide-list h3 small,
+[data-theme="dark"] .comparison-table caption,
+[data-theme="dark"] .yaku-paths summary,
+[data-theme="dark"] .discard-detail p {
+  color: #bedcd5;
+}
+[data-theme="dark"] .comparison-table thead,
+[data-theme="dark"] .comparison-controls input,
+[data-theme="dark"] .comparison-controls select {
+  color: #f7fcff;
+  background: #2c4350;
+}
+[data-theme="dark"] .button:not(.primary):hover {
+  color: #eff;
+  background: #2a423e;
+}
+@media (min-width: 1121px), (min-width: 541px) and (max-width: 820px) {
+  [data-side="left"] .hand-actions {
+    flex-direction: row-reverse;
+  }
+}
+@media (max-width: 820px) {
+  .hand-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .hand-actions:has(.discard-actions) {
+    order: 1;
+  }
+  .hand-actions:not(:has(.discard-actions)) {
+    position: static;
+  }
+  .hand-panel button,
+  .hand-panel summary,
+  .hand-panel select,
+  .hand-panel input {
+    scroll-margin-bottom: 9rem;
+  }
+}
+@media (max-width: 540px) {
+  [data-side="left"] .hand-actions {
+    flex-direction: column;
+  }
+  .discard-actions .button:only-child {
+    grid-column: 1/-1;
+  }
+  .discard-actions .button {
+    min-width: 0;
+  }
+  .settings fieldset,
+  .comparison-controls {
+    min-width: 0;
+  }
+  .settings select {
+    max-width: 100%;
+  }
+}

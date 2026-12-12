@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { archive, summary } from "../game/records.js";
 function download(rows, format) {
-  const keys = Object.keys(rows[0]);
+  const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   const csv = [
     "\uFEFF" + keys.join(","),
     ...rows.map((r) =>
@@ -9,7 +9,7 @@ function download(rows, format) {
         .map(
           (k) =>
             '"' +
-            String(r[k])
+            String(r[k] ?? "")
               .replace(/^[=+@-]/, "'$&")
               .replaceAll('"', '""') +
             '"',
@@ -81,7 +81,7 @@ export default function Records() {
             ))}
           </div>
           <small>左から古い順。高い棒ほど上位です。</small>
-          <h3>局ごとの和了・放銃の割合</h3>
+          <h3>対局別の和了率と放銃率</h3>
           <div className="trend rates">
             {last.map((r, i) => (
               <div
@@ -108,6 +108,37 @@ export default function Records() {
           <small>
             各対局の左が和了率（緑）、右が放銃率（橙）。上端は100%です。
           </small>
+          <details>
+            <summary>直近の対局別成績と振り返り</summary>
+            {last
+              .slice()
+              .reverse()
+              .map((r, i) => {
+                const stats = summary([r]);
+                return (
+                  <details key={r.id} className="coach">
+                    <summary>
+                      {last.length - i}戦目 ・ {r.rank}位 ・{" "}
+                      {r.score.toLocaleString()}点（{r.mode}）
+                    </summary>
+                    <p>
+                      {new Date(r.date).toLocaleString("ja-JP")} ・ レベル
+                      {r.level}
+                    </p>
+                    <p>
+                      リーチ {stats.リーチ率} ／ 副露 {stats.副露率} ／ ヒント{" "}
+                      {stats.ヒント使用率}
+                    </p>
+                    <p>
+                      最高和了点 {stats.最高和了点} ・ {stats.役別回数}
+                    </p>
+                    {r.highlights?.map((x, j) => (
+                      <p key={j}>{x}</p>
+                    ))}
+                  </details>
+                );
+              })}
+          </details>
           <table>
             <thead>
               <tr>

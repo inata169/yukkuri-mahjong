@@ -1,3 +1,5 @@
+import { shuffle, pcg32 } from "./random.js";
+import { fullSet, normalize } from "./tiles.js";
 import M from "@kobalab/majiang-core";
 import { candidates, yakuPaths, makePrompt } from "./advice.js";
 import { tileName, meldName, WINDS, parseTiles } from "./tiles.js";
@@ -55,6 +57,39 @@ class TrainingPlayer extends M.Player {
     this.level = level;
     this.cpu = cpu;
     this.style = style;
+  }
+  // Only observed events. Unlike action_dapai, these methods run exactly
+  // once even when settings change and a pending decision is re-evaluated.
+  qipai(msg) {
+    this.riichiInfo = [null, null, null, null];
+    super.qipai(msg);
+  }
+  dapai(msg) {
+    const info = (this.riichiInfo ??= [null, null, null, null]);
+    info.forEach((r, i) => {
+      if (!r) return;
+      if (i === msg.l) r.ippatsu = false;
+      else if (!r.passed.includes(normalize(msg.p)))
+        r.passed.push(normalize(msg.p));
+    });
+    if (msg.p.endsWith("*")) {
+      const first =
+        !this.model.he[msg.l]._pai.length &&
+        this.model.shoupai.every((h) => !h._fulou.length);
+      info[msg.l] = { double: first, ippatsu: true, passed: [] };
+    }
+    super.dapai(msg);
+  }
+  cancelIppatsu() {
+    for (const r of this.riichiInfo || []) if (r) r.ippatsu = false;
+  }
+  fulou(msg) {
+    this.cancelIppatsu();
+    super.fulou(msg);
+  }
+  gang(msg) {
+    this.cancelIppatsu();
+    super.gang(msg);
   }
   chooseDiscard() {
     const a =
@@ -159,6 +194,27 @@ class TrainingPlayer extends M.Player {
   }
 }
 
+// The rules library normally shuffles inside new Shan(). For simulation and
+// seeded comparisons we supply the entire wall and never consume global randomness.
+function wallFromTiles(rule, tiles) {
+  return Object.assign(Object.create(M.Shan.prototype), {
+    _rule: rule,
+    _pai: tiles,
+    _baopai: [tiles[4]],
+    _fubaopai: [tiles[9]],
+    _weikaigang: false,
+    _closed: false,
+  });
+}
+export function simulationGame(length) {
+  const g = new TrainingGame(
+    { ...DEFAULT_SETTINGS, length, level: 3 },
+    "normal",
+  );
+  g.kaiju(0);
+  g.qipai(wallFromTiles(g._rule, fullSet()));
+  return g;
+}
 class TrainingGame extends M.Game {
   constructor(settings, preset, options = {}) {
     super(
@@ -200,19 +256,13 @@ class TrainingGame extends M.Game {
   }
   qipai(shan) {
     if (!shan) {
-      shan = new M.Shan(this._rule);
-      if (this._seed != null) {
-        shan._pai.sort();
-        let seed =
-          (this._seed + Math.imul(this._handNumber + 1, 0x9e3779b9)) >>> 0;
-        for (let i = shan._pai.length - 1; i > 0; i--) {
-          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-          const j = seed % (i + 1);
-          [shan._pai[i], shan._pai[j]] = [shan._pai[j], shan._pai[i]];
-        }
-        shan._baopai = [shan._pai[4]];
-        shan._fubaopai = [shan._pai[9]];
-      }
+      shan =
+        this._seed == null
+          ? new M.Shan(this._rule)
+          : wallFromTiles(
+              this._rule,
+              shuffle(fullSet(), pcg32(this._seed, 1000 + this._handNumber)),
+            );
     }
     this._handNumber = (this._handNumber || 0) + 1;
     if (PRESET_HANDS[this._preset]) {
@@ -279,7 +329,7 @@ function decode(value) {
   if (value == null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map(decode);
   const obj =
-    value.$type && TYPES[value.$type]
+    typeof value.$type === "string" && Object.hasOwn(TYPES, value.$type)
       ? Object.create(TYPES[value.$type].prototype)
       : {};
   for (const [k, v] of Object.entries(value))
@@ -365,12 +415,40 @@ function validateGame(game) {
     ].includes(game._status) ||
     !Array.isArray(game._reply) ||
     !Array.isArray(game._paipu?.log) ||
+    !game._paipu.log.length ||
+    game._paipu.log.some(
+      (events) =>
+        !Array.isArray(events) ||
+        !integer(events[0]?.qipai?.jushu, 0, 3) ||
+        events.some(
+          (e) =>
+            !e ||
+            typeof e !== "object" ||
+            (e.hule &&
+              (!Array.isArray(e.hule.hupai) ||
+                !e.hule.hupai.every((h) => typeof h?.name === "string") ||
+                !Number.isFinite(e.hule.defen))) ||
+            (e.dapai && !tile(e.dapai.p)),
+        ),
+    ) ||
     !game._rule ||
     typeof game._rule !== "object" ||
     !four(
       game._players,
       (p) =>
         p instanceof TrainingPlayer &&
+        (p.riichiInfo === undefined ||
+          four(
+            p.riichiInfo,
+            (r) =>
+              r === null ||
+              (r &&
+                typeof r.double === "boolean" &&
+                typeof r.ippatsu === "boolean" &&
+                Array.isArray(r.passed) &&
+                r.passed.length <= 34 &&
+                r.passed.every(tile)),
+          )) &&
         p.model instanceof M.Board &&
         integer(p._menfeng, 0, 3),
     )
@@ -422,6 +500,8 @@ export class Session {
       Date.now().toString(36) + Math.random().toString(36).slice(2);
     this.mixed = this.hintSeen = false;
     this.moves = this.hintsUsed = 0;
+    this.roundStart = { moves: 0, hintsUsed: 0 };
+    this.highlights = [];
     this.assisted =
       preset !== "normal" || this.settings.reveal || this.settings.wall;
     this.game = new TrainingGame(this.settings, preset, options);
@@ -461,6 +541,8 @@ export class Session {
       assisted: this.assisted,
       matchId: this.matchId,
       moves: this.moves,
+      roundStart: this.roundStart,
+      highlights: this.highlights,
       hintsUsed: this.hintsUsed,
       mixed: this.mixed,
       hintSeen: this.hintSeen,
@@ -496,14 +578,52 @@ export class Session {
       typeof s.matchId === "string"
         ? s.matchId
         : "old-" + hash(JSON.stringify(s.initial));
-    session.assisted = !!s.assisted || !s.matchId;
+    session.assisted =
+      !!s.assisted ||
+      !s.matchId ||
+      session.settings.reveal ||
+      session.settings.wall;
     session.mixed = !!s.mixed;
     session.hintSeen = !!s.hintSeen;
     session.moves = Number.isSafeInteger(s.moves) ? s.moves : 0;
     session.hintsUsed = Number.isSafeInteger(s.hintsUsed) ? s.hintsUsed : 0;
+    session.roundStart = s.roundStart ?? {
+      moves: Math.max(0, session.moves - (session.reviews.length || 0)),
+      hintsUsed: 0,
+    };
+    session.highlights = s.highlights ?? [];
     session.initial = s.initial;
     try {
-      validateGame(decode(s.game));
+      const live = decode(s.game);
+      validateGame(live);
+      const start = session.roundStart;
+      if (
+        !Array.isArray(session.highlights) ||
+        session.highlights.length > 60 ||
+        session.highlights.some(
+          (x) => typeof x !== "string" || x.length > 200,
+        ) ||
+        !Number.isSafeInteger(start.moves) ||
+        !Number.isSafeInteger(start.hintsUsed) ||
+        start.moves < 0 ||
+        start.hintsUsed < 0 ||
+        start.moves > session.moves ||
+        start.hintsUsed > session.hintsUsed ||
+        start.hintsUsed > start.moves ||
+        session.hintsUsed > session.moves ||
+        session.matchId.length > 128
+      )
+        throw Error();
+      if (
+        live._status === "jieju" &&
+        (!Array.isArray(live._paipu.defen) ||
+          live._paipu.defen.length !== 4 ||
+          !live._paipu.defen.every(Number.isFinite) ||
+          !Array.isArray(live._paipu.rank) ||
+          live._paipu.rank.length !== 4 ||
+          !live._paipu.rank.every((r) => [1, 2, 3, 4].includes(r)))
+      )
+        throw Error();
       const initial = decode(s.initial);
       validateGame(initial);
       if (
@@ -513,6 +633,8 @@ export class Session {
         !session.reviews.every(
           (r) =>
             r &&
+            (r.round == null ||
+              (typeof r.round === "string" && r.round.length <= 50)) &&
             typeof r.pick === "string" &&
             M.Shoupai.valid_pai(r.pick) &&
             typeof r.best === "string" &&
@@ -534,9 +656,16 @@ export class Session {
     return session;
   }
   updateSettings(settings) {
-    if (settings.level && settings.level !== this.settings.level && this.moves)
+    if (
+      settings.level &&
+      settings.level !== this.settings.level &&
+      (this.moves ||
+        this.game._handNumber > 1 ||
+        this.game.model.he.some((h) => h._pai.length))
+    )
       this.mixed = true;
     this.settings = { ...this.settings, ...settings };
+    if (settings.wall || settings.reveal) this.assisted = true;
     const g = this.game;
     for (let id = 0; id < 4; id++) {
       const player = g._players[id];
@@ -647,9 +776,15 @@ export class Session {
         game: this.snapshot(),
         initial: this.initial,
         reviews: this.reviews.slice(),
+        moves: this.moves,
+        hintsUsed: this.hintsUsed,
+        hintSeen: this.hintSeen,
+        roundStart: this.roundStart,
+        highlights: this.highlights,
       });
       if (this.history.length > 24) this.history.shift();
     }
+    if (!action && legal.length) this.assisted = true;
     if (action) {
       if (action.kind === "discard" || action.kind === "riichi") {
         const ranked = candidates(this.me),
@@ -659,7 +794,7 @@ export class Session {
         this.moves++;
         if (this.hintSeen) this.hintsUsed++;
         this.reviews.push({
-          round: `${WINDS[g.model.zhuangfeng]}${g.model.jushu + 1}局`,
+          round: `${WINDS[g.model.zhuangfeng]}${g.model.jushu + 1}局 ${g.model.changbang}本場`,
           pick,
           best: best?.p,
           remaining: best?.remaining,
@@ -670,7 +805,7 @@ export class Session {
               ? best.remaining - chosen.remaining
               : 0,
           delayed: chosen?.shanten > best.shanten,
-          shanten: best?.shanten,
+          shanten: chosen?.shanten ?? best?.shanten,
         });
       }
       g._reply[0] = action.reply;
@@ -688,7 +823,27 @@ export class Session {
       pingju: "reply_pingju",
     };
     g[methods[g._status]]();
+    if (g._status === "qipai" || g._status === "jieju") {
+      const mark = this.reviews
+        .map((r, i) => ({ ...r, turn: i + 1 }))
+        .find((r) => r.delayed || r.gap >= 4);
+      if (mark)
+        this.highlights = [
+          ...this.highlights,
+          (mark.round ?? "この局") +
+            "・" +
+            mark.turn +
+            "手目 " +
+            tileName(mark.pick) +
+            " → " +
+            tileName(mark.best) +
+            (mark.delayed
+              ? " でテンパイに近づく"
+              : " で受け入れ最大＋" + mark.gap + "枚"),
+        ].slice(-60);
+    }
     if (g._status === "qipai") {
+      this.roundStart = { moves: this.moves, hintsUsed: this.hintsUsed };
       this.initial = this.snapshot();
       this.reviews = [];
     }
@@ -699,10 +854,22 @@ export class Session {
     this.restore(s.game);
     this.initial = s.initial;
     this.reviews = s.reviews;
+    this.moves = s.moves;
+    this.hintsUsed = s.hintsUsed;
+    this.hintSeen = s.hintSeen;
+    this.highlights = s.highlights;
+    this.roundStart = s.roundStart;
     this.assisted = true;
     return true;
   }
   replay() {
+    if (this.finished) {
+      if (this.reviews.some((r) => r.delayed || r.gap >= 4))
+        this.highlights = this.highlights.slice(0, -1);
+    }
+    this.moves = this.roundStart.moves;
+    this.hintsUsed = this.roundStart.hintsUsed;
+    this.hintSeen = false;
     this.restore(this.initial);
     this.history = [];
     this.reviews = [];

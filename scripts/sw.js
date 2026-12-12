@@ -2,16 +2,19 @@ const prefix = "yukkuri-" + self.registration.scope + "-";
 const name = prefix + version;
 self.addEventListener("install", (e) =>
   e.waitUntil(
-    caches.open(name).then((cache) =>
-      cache.addAll(
-        files.map(
-          (f) =>
-            new Request(new URL(f, self.registration.scope), {
-              cache: "reload",
-            }),
+    caches
+      .open(name)
+      .then((cache) =>
+        cache.addAll(
+          files.map(
+            (f) =>
+              new Request(new URL(f, self.registration.scope), {
+                cache: "reload",
+              }),
+          ),
         ),
-      ),
-    ),
+      )
+      .then(() => self.skipWaiting()),
   ),
 );
 self.addEventListener("activate", (e) =>

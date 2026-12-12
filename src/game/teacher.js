@@ -1,5 +1,11 @@
 import M from "@kobalab/majiang-core";
-import { visibleCounts, yakuPaths, candidates } from "./advice.js";
+import {
+  isSafe,
+  fixedOutside,
+  visibleCounts,
+  yakuPaths,
+  candidates,
+} from "./advice.js";
 import { afterCall, threats } from "./strategy.js";
 import { normalize, tileName, WINDS } from "./tiles.js";
 
@@ -15,6 +21,7 @@ export function defense(player, p) {
       "家" +
       (player.model.shoupai[seat].lizhi ? "（リーチ）" : "（3副露以上）");
     if (river.find(tile)) return name + " ◎ 現物";
+    if (isSafe(player, seat, p)) return name + " ◎ リーチ後に通った牌";
     const marks = [];
     if (s === "z") {
       if (seen[tile] >= 2) marks.push("見えている字牌" + seen[tile] + "枚");
@@ -55,9 +62,12 @@ export function explain(ranked, chosen) {
       ? names.join("・") + "は同じ評価です。"
       : names[0] + "が第一候補です。";
   if (!other) return text;
+  if (best.value > other.value) text += "役やドラの評価が高くなります。";
+  if (best.defense < other.defense && !best.safe)
+    text += "見えている牌から、守備面で有利と見ています。";
   const a = tileName(best.p),
     b = tileName(other.p);
-  if (best.safe && !other.safe) text += a + "はリーチ者全員の現物です。";
+  if (best.safe && !other.safe) text += a + "はリーチ者全員に通ります。";
   if (best.shanten < other.shanten) text += b + "よりテンパイに近づきます。";
   else if (best.shanten === other.shanten && best.remaining > other.remaining) {
     const gains = best.improvements
@@ -74,9 +84,37 @@ export function explain(ranked, chosen) {
       (best.remaining - other.remaining) +
       "枚多くなります。";
     if (gains.length) text += gains.join("・") + "も有効です。";
-  } else if (best.safe === other.safe)
-    text += "役の作りやすさ、ドラや守備も含めた比較です。";
+  } else if (best.remaining < other.remaining && best.shanten === other.shanten)
+    text +=
+      b +
+      "切りより受け入れは最大" +
+      (other.remaining - best.remaining) +
+      "枚少なくなります。";
   return text;
+}
+function roleNote(h, roles, player) {
+  if (roles.length) return roles.join("・") + "確定";
+  if (!h.menqian && M.Util.xiangting(h) === 0) {
+    const param = M.Util.hule_param({
+      menfeng: player._menfeng,
+      zhuangfeng: player.model.zhuangfeng,
+      rule: player._rule,
+    });
+    const waits = M.Util.tingpai(h),
+      valid = waits.filter(
+        (t) => M.Util.hule(h.clone().zimo(t), null, param)?.defen,
+      );
+    if (!valid.length)
+      return "⚠ 通常のツモでは役なし。形を変える必要があります。";
+    if (valid.length < waits.length)
+      return (
+        "通常のツモで役が付く待ちは" + valid.map(tileName).join("・") + "です。"
+      );
+    return "通常のツモで役が付きます。";
+  }
+  if (fixedOutside(h))
+    return "1・9・字牌を含む組が固定され、タンヤオは不可。役牌など別の役が必要です。";
+  return "役牌未確定。タンヤオを狙うなら2〜8だけで完成させます。";
 }
 export function callChoices(player, actions) {
   return actions
@@ -113,9 +151,7 @@ export function callChoices(player, actions) {
         count +
         "枚。" +
         (h.menqian ? "門前を維持。条件が整えばリーチ可能。" : "リーチ不可。") +
-        (roles.length
-          ? roles.join("・") + "確定"
-          : "役牌未確定。タンヤオなら2〜8だけで完成させます。")
+        roleNote(h, roles, player)
       );
     });
 }
@@ -128,9 +164,17 @@ export function points(player, c) {
     baopai: player.shan.baopai,
     rule: player._rule,
   });
+  const seen = visibleCounts(player, true);
   return c.improvements
     .filter((x) => x.count)
-    .map(({ tile }) => {
+    .flatMap(({ tile }) =>
+      tile[1] === "5" && tile[0] !== "z"
+        ? [tile, tile[0] + "0"].filter(
+            (t) => (seen[t] || 0) < (t[1] === "0" ? 1 : 3),
+          )
+        : [tile],
+    )
+    .map((tile) => {
       const result = M.Util.hule(hand.clone().zimo(tile), null, param);
       return (
         tileName(tile) +

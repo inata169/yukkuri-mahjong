@@ -26,14 +26,27 @@ import Comparison from "./components/Comparison.jsx";
 
 const SAVE_KEY = "yukkuri-mahjong-session-v1";
 function boot() {
+  let saved;
   try {
-    const saved = localStorage.getItem(SAVE_KEY);
+    saved = localStorage.getItem(SAVE_KEY);
     if (saved)
       return {
         session: Session.load(saved),
         notice: "保存した対局を再開しました。",
       };
   } catch {
+    if (saved) {
+      try {
+        localStorage.setItem(SAVE_KEY + "-recovery-" + Date.now(), saved);
+      } catch {
+        return {
+          session: new Session(),
+          blockSave: true,
+          notice:
+            "保存済みの対局を保護するため、自動保存を停止しました。対局の書き出しをご利用ください。",
+        };
+      }
+    }
     return {
       session: new Session(),
       notice: "保存データを読み込めなかったため、新しい対局を開始しました。",
@@ -90,7 +103,6 @@ export default function App() {
   };
   function step(action) {
     try {
-      if (!action && actions.length) session.assisted = true;
       session.step(action);
       refresh();
     } catch (e) {
@@ -103,7 +115,7 @@ export default function App() {
   function updateSettings(change) {
     if (change.hints) setHintOpen(false);
     session.updateSettings(change);
-    if (change.reveal || change.wall) session.assisted = true;
+    if (change.voice === false) window.speechSynthesis?.cancel();
     setRevision((n) => n + 1);
   }
   useEffect(() => {
@@ -116,7 +128,8 @@ export default function App() {
         session.hintSeen = true;
         session.assisted = true;
       }
-      localStorage.setItem(SAVE_KEY, session.save());
+      if (!ref.current.blockSave)
+        localStorage.setItem(SAVE_KEY, session.save());
       if (session.finished)
         try {
           archive(localStorage, record(session));
@@ -152,6 +165,7 @@ export default function App() {
   function newGame() {
     ref.current.session = new Session({ ...session.settings, length }, preset);
     setMode("manual");
+    setPreset("normal");
     setPaused(false);
     setModal(null);
     setNotice(
@@ -217,6 +231,7 @@ export default function App() {
       const loaded = Session.load(await file.text());
       ref.current.session = loaded;
       setLength(loaded.settings.length);
+      setPreset("normal");
       setMode("manual");
       setPaused(true);
       setModal(null);
@@ -379,6 +394,15 @@ export default function App() {
                   ))}
                 </div>
               ) : null}
+              {session.finished && session.highlights.length > 0 && (
+                <details className="coach">
+                  <summary>この対局の見直し候補（各局1手まで）</summary>
+                  {session.highlights.map((x, i) => (
+                    <p key={i}>{x}</p>
+                  ))}
+                  <small>守備や打点によっては選んだ手も有効です。</small>
+                </details>
+              )}
               {session.finished ? (
                 <p>
                   {m.player

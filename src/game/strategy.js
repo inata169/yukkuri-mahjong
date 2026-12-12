@@ -1,5 +1,6 @@
+import { byScore } from "./tiles.js";
 import M from "@kobalab/majiang-core";
-import { candidates, visibleCounts, yakuPaths } from "./advice.js";
+import { isSafe, candidates, visibleCounts, yakuPaths } from "./advice.js";
 import { handTiles, parseTiles, normalize } from "./tiles.js";
 
 export const CPU_TYPES = { legacy: "旧CPU", improved: "改善版CPU" };
@@ -9,7 +10,11 @@ export const CPU_TYPES = { legacy: "旧CPU", improved: "改善版CPU" };
 export function threats(player) {
   return player.model.shoupai.flatMap((hand, seat) => {
     if (seat === player._menfeng) return [];
-    const weight = hand.lizhi ? 1 : hand._fulou.length >= 3 ? 0.4 : 0;
+    const weight = hand.lizhi
+      ? 1
+      : hand._fulou.filter((m) => /[+=-]/.test(m)).length >= 3
+        ? 0.4
+        : 0;
     return weight ? [{ seat, weight: weight * (seat === 0 ? 1.5 : 1) }] : [];
   });
 }
@@ -20,7 +25,7 @@ export function danger(player, tile, seen = visibleCounts(player)) {
     n = Number(p[1]);
   return threats(player).reduce((sum, threat) => {
     const river = player.model.he[threat.seat];
-    if (river.find(p)) return sum;
+    if (isSafe(player, threat.seat, p)) return sum;
     let risk;
     if (suit === "z") risk = seen[p] >= 3 ? 0.15 : seen[p] === 2 ? 0.45 : 0.9;
     else {
@@ -83,7 +88,7 @@ export function improvedCandidates(player, level = 5) {
           profile.speed * candidate.remaining,
       };
     })
-    .sort((a, b) => b.score - a.score || a.p.localeCompare(b.p));
+    .sort(byScore);
 }
 
 export function afterCall(player, hand) {
@@ -166,14 +171,18 @@ export function plan(player) {
   const m = player.model,
     own = m.defen[m.player_id[player._menfeng]],
     scores = m.defen.slice().sort((a, b) => b - a);
-  const last = m.zhuangfeng + 1 === player._rule.場数 && m.jushu === 3;
+  const remaining = 4 * (player._rule.場数 - m.zhuangfeng) - m.jushu - 1;
+  const last = remaining === 0,
+    late = remaining === 1;
+  const pressure =
+    late && own < scores[2] ? 0.8 : late && own > scores[1] ? 1.2 : 1;
   const lead = last && own > scores[1],
     behind = last && own < scores[2],
     big = behind && scores[2] - own >= 5200;
   return {
     risk:
       ({ guard: 1.65, attack: 0.42, fast: 0.78 }[style] || 1) *
-      (lead ? 1.6 : behind ? 0.4 : 1),
+      (lead ? 1.6 : behind ? 0.4 : pressure),
     cost:
       ({ guard: 18, attack: 9, fast: -26, value: 48 }[style] || 0) +
       (big ? 42 : lead ? -12 : 0),

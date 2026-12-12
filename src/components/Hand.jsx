@@ -65,7 +65,11 @@ export default function Hand({
             <Tile
               p={p}
               key={i}
-              onClick={() => select({ index: i, token })}
+              onClick={() =>
+                selected?.index === i
+                  ? setSelected(null)
+                  : select({ index: i, token })
+              }
               disabled={!enabled}
               selected={selected?.index === i && enabled}
               className={tsumo ? "drawn-tile" : ""}
@@ -140,9 +144,11 @@ export default function Hand({
           )}
           {showCall &&
             callChoices(session.me, actions).map((x) => <p key={x}>{x}</p>)}
-          <p>
-            鳴くとリーチはできなくなります。役を残せるか考えてから選びましょう。「見送る」も大切な選択です。
-          </p>
+          {showCall && (
+            <p>
+              最大枚数は形が進む牌です。役やフリテンであがれない場合があります。
+            </p>
+          )}
         </div>
       ) : null}
       {hint ? (
