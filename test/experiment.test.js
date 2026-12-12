@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Session } from "../src/game/engine.js";
+import { Session, M } from "../src/game/engine.js";
 import {
   position,
   unseen,
@@ -175,4 +175,77 @@ test("automatic stopping reports a wider interval only at the preselected looks"
   assert.equal(auto.half, auto.pairedSE * 3.03);
   assert.ok(auto.half > fixed.half);
   assert.equal(reportedEstimates(rows.slice(0, 95), 500)[1].half, null);
+});
+
+test("resumption refuses checkpoints for other choices, seeds, positions or precision settings", () => {
+  const saved = last(batches({ ...config, count: 5 })).checkpoint;
+  for (const change of [
+    { seed: 1 },
+    { model: "uniform" },
+    { choices: config.choices.toReversed() },
+    { mode: "discard" },
+    { target: 500 },
+    { pos: { ...config.pos, changbang: config.pos.changbang + 1 } },
+  ])
+    assert.throws(
+      () => last(batches({ ...config, ...change }, saved)),
+      /再開条件/,
+    );
+  assert.throws(
+    () => last(batches(config, { ...saved, rows: saved.rows.slice(1) })),
+    /再開条件/,
+  );
+  assert.deepEqual(last(batches(config, saved)), last(batches(config)));
+});
+
+test("late three-riichi draw retries the whole assignment without changing resume or paired outcomes", () => {
+  const s = new Session({ level: 3 }, "normal", { seed: 34 });
+  while (
+    !s.finished &&
+    !(
+      s.seat === 2 &&
+      s.me.shan.paishu === 3 &&
+      s.me.shoupai.toString() === "m4p5679s3344889z7m7"
+    )
+  ) {
+    const a = s.actions();
+    s.step(
+      a.find((x) => x.kind === "discard") ?? a.find((x) => x.kind === "pass"),
+      { record: false },
+    );
+  }
+  assert.ok(!s.finished);
+  const p = position(s.me);
+  assert.deepEqual(p.ready, [true, true, false, true]);
+  const input = {
+    pos: p,
+    seed: 42,
+    count: 30,
+    mode: "discard",
+    model: "inferred",
+    choices: ["m4", "p5"],
+  };
+  const initial = last(batches({ ...input, count: 1 }));
+  const direct = last(batches(input));
+  assert.equal(direct.done, 30);
+  assert.deepEqual(last(batches(input, initial.checkpoint)), direct);
+  const reversed = last(
+    batches({ ...input, choices: input.choices.toReversed() }),
+  );
+  assert.deepEqual(
+    reversed.checkpoint.rows,
+    direct.checkpoint.rows.map((r) => r.toReversed()),
+  );
+  const rng = pcg32(42),
+    pool = unseen(p);
+  for (let i = 0; i < 30; i++) {
+    const draw = sample(p, pool, rng, "inferred");
+    const g = startRound(p, draw);
+    for (const seat of [0, 1, 3])
+      assert.equal(M.Util.xiangting(g.model.shoupai[seat]), 0);
+    assert.deepEqual(
+      [...draw.hands.flat(), ...draw.wall].sort(),
+      [...pool, ...p.dora].sort(),
+    );
+  }
 });

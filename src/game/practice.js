@@ -169,6 +169,10 @@ export function validatePractice(rows) {
   for (const r of rows) {
     if (
       !validDay(r?.day) ||
+      (r.answeredAt !== undefined &&
+        (typeof r.answeredAt !== "string" ||
+          !Number.isFinite(Date.parse(r.answeredAt)) ||
+          new Date(r.answeredAt).toISOString() !== r.answeredAt)) ||
       !Number.isSafeInteger(r.index) ||
       r.index < 0 ||
       r.index > 100000 ||
@@ -200,9 +204,28 @@ export function saveAnswer(storage, problem, action) {
   const n = answered(rows, day, mode);
   if (n > index) return rows;
   if (n !== index) throw Error("履歴が変わりました。開き直してください。");
-  rows.push({ day, mode, index, choice: action.label });
+  rows.push({
+    day,
+    mode,
+    index,
+    choice: action.label,
+    answeredAt: new Date().toISOString(),
+  });
   storage.setItem(practiceKey, JSON.stringify(rows));
   return rows;
+}
+// Keep the underlying per-day sequence intact for resumption. Older
+// answers have only a local question date, with no time of day.
+export function recentPractice(rows) {
+  const time = (r) =>
+    r.answeredAt
+      ? Date.parse(r.answeredAt)
+      : new Date(r.day + "T00:00:00").getTime();
+  return rows
+    .slice()
+    .reverse()
+    .sort((a, b) => time(b) - time(a))
+    .slice(0, 30);
 }
 export function dailyHistory(rows) {
   const days = new Map();

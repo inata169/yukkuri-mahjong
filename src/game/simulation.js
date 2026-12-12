@@ -92,7 +92,7 @@ function readyTiles(pool, melds, random) {
       }
     }
   }
-  throw Error("リーチ手を生成できませんでした。再度お試しください。");
+  return null;
 }
 function kanCounts(pos) {
   return pos.melds.map(
@@ -105,6 +105,18 @@ export function sample(
   random = pcg32(freshSeed()),
   model = "uniform",
 ) {
+  // A tenpai hand for one opponent may leave no possible tenpai for
+  // the next. Redraw the entire assignment from the original pool,
+  // continuing the same PCG stream. Never count a failed proposal.
+  for (let i = 0; i < 16; i++) {
+    const draw = assignHands(pos, pool, random, model);
+    if (draw) return draw;
+  }
+  throw Error(
+    "リーチ手の組み合わせを作れませんでした。別のシードをお試しください。",
+  );
+}
+function assignHands(pos, pool, random, model) {
   const bag = shuffle(pool.slice(), random),
     hands = [];
   const seats = shuffle(
@@ -121,6 +133,7 @@ export function sample(
       : model === "inferred"
         ? inferredHand(bag, melds, pos.rivers[i], random)
         : bag.splice(0, 13 - 3 * melds.length);
+    if (!hands[i]) return null;
   }
   shuffle(bag, random);
   // Shan.gangzimo() shifts one tile off the FRONT for each kan. The

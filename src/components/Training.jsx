@@ -4,6 +4,7 @@ import {
   subjects,
   localDay,
   dailyHistory,
+  recentPractice,
   readPractice,
   answered,
   problemFor,
@@ -277,16 +278,13 @@ export default function Training({ PublicTable, stats }) {
           練習履歴 ・ 5問完了 {days.filter(([, n]) => n === 5).length}日
         </summary>
         {rows.length ? (
-          rows
-            .slice(-30)
-            .reverse()
-            .map((r) => (
-              <p key={r.day + r.mode + r.index}>
-                {r.day} ・{" "}
-                {r.mode === "daily" ? "第" + (r.index + 1) + "問" : r.mode}　
-                {r.choice}
-              </p>
-            ))
+          recentPractice(rows).map((r) => (
+            <p key={r.day + r.mode + r.index}>
+              {r.day} ・{" "}
+              {r.mode === "daily" ? "第" + (r.index + 1) + "問" : r.mode}　
+              {r.choice}
+            </p>
+          ))
         ) : (
           <p>まだ回答がありません。</p>
         )}

@@ -21,7 +21,7 @@ import Guide from "./components/Guide.jsx";
 import { Match } from "./components/Tile.jsx";
 import Tile from "./components/Tile.jsx";
 import Tutor from "./components/Tutor.jsx";
-import { archiveLesson, clearLessons, summaryOf } from "./game/tutor.js";
+import { archiveLesson, clearLessons, readLessons } from "./game/tutor.js";
 import { historyStorage } from "./game/backup.js";
 import Records from "./components/Records.jsx";
 import { archive, record } from "./game/records.js";
@@ -73,6 +73,7 @@ export default function App() {
     [copying, setCopying] = useState(false),
     [preset, setPreset] = useState("normal"),
     [length, setLength] = useState(session.settings.length);
+  const [completedLesson, setCompletedLesson] = useState(null);
   const saveError = useRef(false),
     importRef = useRef(null);
   const actions = useMemo(() => session.actions(), [session, revision]);
@@ -133,15 +134,17 @@ export default function App() {
       }
       if (!ref.current.blockSave)
         localStorage.setItem(SAVE_KEY, session.save());
+      let finishedAt;
       if (session.finished)
         try {
-          archive(historyStorage(localStorage), record(session));
+          const rows = archive(historyStorage(localStorage), record(session));
+          finishedAt = rows.find((r) => r.id === session.matchId)?.date;
         } catch {
           setNotice("対局成績を保存できませんでした。");
         }
       if (session.finished)
         try {
-          archiveLesson(historyStorage(localStorage), session);
+          archiveLesson(historyStorage(localStorage), session, finishedAt);
         } catch {
           setNotice(
             "復習データを保存できませんでした。「家庭教師」で保存済みの問題を管理できます。",
@@ -157,6 +160,19 @@ export default function App() {
       }
     }
   }, [session, revision, info, hintOpen]);
+  // The archive can change while the results or tutor dialog is open.
+  useEffect(() => {
+    if (!session.finished || modal) return;
+    try {
+      setCompletedLesson(
+        readLessons(historyStorage(localStorage)).find(
+          (row) => row.id === session.matchId,
+        ) ?? null,
+      );
+    } catch {
+      setCompletedLesson(null);
+    }
+  }, [session, revision, modal]);
   useEffect(() => {
     if (modal || paused || session.finished || document.hidden) return;
     if (mode === "manual" && (actions.length || session.roundEnd)) return;
@@ -422,22 +438,24 @@ export default function App() {
                   ))}
                 </div>
               ) : null}
-              {session.finished && (
-                <div className="coach">
-                  <strong>麻雀の家庭教師</strong>
-                  {summaryOf(session.tutor).cards.map((card, i) => (
-                    <p key={i}>
-                      {card.round} ・ {card.turn}巡目　{card.reason}
-                    </p>
-                  ))}
-                  <button
-                    className="button primary"
-                    onClick={() => setModal({ type: "tutor" })}
-                  >
-                    何切る？で復習する
-                  </button>
-                </div>
-              )}
+              {session.finished &&
+                completedLesson?.id === session.matchId &&
+                completedLesson.cards.length > 0 && (
+                  <div className="coach">
+                    <strong>麻雀の家庭教師</strong>
+                    {completedLesson.cards.map((card, i) => (
+                      <p key={i}>
+                        {card.round} ・ {card.turn}巡目　{card.reason}
+                      </p>
+                    ))}
+                    <button
+                      className="button primary"
+                      onClick={() => setModal({ type: "tutor" })}
+                    >
+                      何切る？で復習する
+                    </button>
+                  </div>
+                )}
               {session.finished && session.highlights.length > 0 && (
                 <details className="coach">
                   <summary>この対局の見直し候補（各局1手まで）</summary>
