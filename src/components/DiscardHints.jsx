@@ -1,8 +1,15 @@
+import { speak } from "../game/speech.js";
 import { points, explain, defense } from "../game/teacher.js";
 import Tile from "./Tile.jsx";
 import { tileName } from "../game/tiles.js";
 
-export default function DiscardHints({ player, hint, selected, onSelect }) {
+export default function DiscardHints({
+  voice,
+  player,
+  hint,
+  selected,
+  onSelect,
+}) {
   const options = [];
   for (const candidate of hint.ranked) {
     if (options.some(({ p }) => p.slice(0, 2) === candidate.p.slice(0, 2)))
@@ -52,6 +59,14 @@ export default function DiscardHints({ player, hint, selected, onSelect }) {
       </div>
       <div className="coach">
         <strong>先生のひとこと</strong>
+        {voice && (
+          <button
+            className="text-button"
+            onClick={() => speak(explain(hint.ranked, current))}
+          >
+            読み上げる
+          </button>
+        )}
         <p>{explain(hint.ranked, current)}</p>
         {defense(player, current.p).map((x) => (
           <p key={x}>

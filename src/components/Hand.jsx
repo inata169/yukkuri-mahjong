@@ -1,3 +1,4 @@
+import { speak } from "../game/speech.js";
 import { callChoices } from "../game/teacher.js";
 import { Lightbulb } from "lucide-react";
 import Tile from "./Tile.jsx";
@@ -33,10 +34,14 @@ export default function Hand({
   const special = actions.filter(
     (a) => !["discard", "riichi"].includes(a.kind),
   );
+  function select(value) {
+    setSelected(value);
+    if (session.settings.voice) speak(tileName(value.token));
+  }
   function selectHint(token) {
     if (selected?.token.slice(0, 2) === token.slice(0, 2)) return;
     const index = tiles.findIndex((tile) => tile.token === token);
-    if (index >= 0) setSelected({ index, token });
+    if (index >= 0) select({ index, token });
   }
   return (
     <section className="hand-panel" aria-label="あなたの手牌">
@@ -60,7 +65,7 @@ export default function Hand({
             <Tile
               p={p}
               key={i}
-              onClick={() => setSelected({ index: i, token })}
+              onClick={() => select({ index: i, token })}
               disabled={!enabled}
               selected={selected?.index === i && enabled}
               className={tsumo ? "drawn-tile" : ""}
@@ -142,6 +147,7 @@ export default function Hand({
       ) : null}
       {hint ? (
         <DiscardHints
+          voice={session.settings.voice}
           player={session.me}
           hint={hint}
           selected={selected?.token}

@@ -49,6 +49,36 @@ export default function Settings({
           <option value="off">ヒントなし</option>
         </select>
       </label>
+      <fieldset>
+        <legend>画面と音声</legend>
+        {[
+          ["size", "手牌"],
+          ["font", "文字"],
+        ].map(([k, label]) => (
+          <label key={k}>
+            {label}の大きさ
+            <select
+              value={settings[k]}
+              onChange={(e) => onChange({ [k]: e.target.value })}
+            >
+              <option value="small">小</option>
+              <option value="normal">標準</option>
+              <option value="large">大</option>
+            </select>
+          </label>
+        ))}
+        {["dark", "voice"].map((k) => (
+          <label className="switch-label" key={k}>
+            {k === "dark" ? "ダークモード" : "牌の読み上げ・解説の音声ボタン"}
+            <input
+              type="checkbox"
+              disabled={k === "voice" && !window.speechSynthesis}
+              checked={settings[k]}
+              onChange={(e) => onChange({ [k]: e.target.checked })}
+            />
+          </label>
+        ))}
+      </fieldset>
       {settings.cpu === "improved" && (
         <fieldset>
           <legend>相手の打ち方</legend>

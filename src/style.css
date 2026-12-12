@@ -1634,3 +1634,103 @@ select {
   padding: 7px 3px;
   overflow-wrap: anywhere;
 }
+:root[data-font="large"] {
+  font-size: 18px;
+}
+:root[data-font="small"] {
+  font-size: 14px;
+}
+[data-size="large"] .your-hand {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+}
+[data-size="large"] .your-hand .tile {
+  max-width: 82px;
+}
+[data-size="small"] .your-hand .tile {
+  max-width: 38px;
+  justify-self: center;
+}
+@media (max-width: 540px) {
+  [data-size="large"] .your-hand {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .hand-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--surface);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  }
+}
+.your-hand .tile.selected {
+  transform: translateY(-6px) scale(1.14);
+  z-index: 3;
+}
+:root[data-theme="dark"] {
+  background: #101920;
+  color: #e6edf3;
+  --border: #42535b;
+  --muted: #bfced4;
+  --surface: #1a2833;
+  --green: #44b98c;
+  --deep: #9de1c5;
+  color-scheme: dark;
+}
+[data-theme="dark"]
+  :is(
+    .modal,
+    .modal > header,
+    .learning,
+    .hand-panel,
+    .hand-actions,
+    .discard-hints,
+    .button:not(.primary),
+    .level-button,
+    .result-panel,
+    select,
+    textarea,
+    .discard-option,
+    .settings fieldset,
+    .review-list > div,
+    .guide-item,
+    .levels button,
+    .notice
+  ) {
+  background: var(--surface);
+  color: #edf6ff;
+  border-color: var(--border);
+}
+[data-theme="dark"]
+  :is(
+    .hand-actions p,
+    .header-button,
+    .text-button,
+    .brand p,
+    .settings label,
+    .muted,
+    .app-footer,
+    .hand-title small,
+    .icon-button,
+    .discard-option small,
+    .modal h2,
+    .modal h3,
+    .discard-hints h2,
+    .discard-hints h3
+  ) {
+  color: #bddcd8;
+}
+[data-theme="dark"]
+  :is(
+    .coach,
+    .discard-option[aria-pressed="true"],
+    .levels .chosen,
+    .call-explanation
+  ) {
+  background: #154c42;
+  color: #edfff5;
+}
+[data-theme="dark"] .primary {
+  color: #162333;
+  background: #ffda58;
+}

@@ -12,6 +12,10 @@ import {
 export const DEFAULT_SETTINGS = {
   cpu: "improved",
   styles: ["standard", "standard", "standard"],
+  dark: false,
+  voice: false,
+  size: "normal",
+  font: "normal",
   side: "right",
   level: 2,
   hints: "ask",
@@ -472,6 +476,10 @@ export class Session {
       !Array.isArray(session.settings.styles) ||
       session.settings.styles.length !== 3 ||
       !session.settings.styles.every((x) => Object.hasOwn(STYLES, x)) ||
+      typeof session.settings.dark !== "boolean" ||
+      typeof session.settings.voice !== "boolean" ||
+      !["small", "normal", "large"].includes(session.settings.size) ||
+      !["small", "normal", "large"].includes(session.settings.font) ||
       !["left", "right"].includes(session.settings.side) ||
       !Object.hasOwn(CPU_TYPES, session.settings.cpu) ||
       ![1, 2, 3, 4, 5].includes(session.settings.level) ||

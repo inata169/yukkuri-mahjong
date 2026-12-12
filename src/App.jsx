@@ -65,6 +65,12 @@ export default function App() {
       new Set(actions.filter((a) => a.kind === "discard").map((a) => a.tile)),
     [actions],
   );
+  useEffect(() => {
+    document.documentElement.dataset.theme = session.settings.dark
+      ? "dark"
+      : "light";
+    document.documentElement.dataset.font = session.settings.font;
+  }, [session, revision]);
   const hintMode = session.settings.hints;
   const canCompare =
     mode === "manual" &&
@@ -245,13 +251,17 @@ export default function App() {
                       ? "この局の振り返り"
                       : "";
   return (
-    <div className="app" data-side={session.settings.side}>
+    <div
+      className="app"
+      data-size={session.settings.size}
+      data-side={session.settings.side}
+    >
       <header className="app-header">
         <div className="brand">
           <span className="brand-tile">發</span>
           <div>
             <h1>ゆっくり麻雀</h1>
-            <p>一手ずつ、分かる練習。</p>
+            <p>一手ずつ、分かる練習。 v{__VERSION__}</p>
           </div>
         </div>
         <nav aria-label="メニュー">
