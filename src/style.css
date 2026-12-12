@@ -2166,3 +2166,112 @@ select {
 .tutor .text-button {
   min-height: 44px;
 }
+.study-tabs,
+.study-topics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.study-tabs .button {
+  padding: 9px 4px;
+}
+.study-tabs [aria-pressed="true"] {
+  background: #086b49;
+  color: white;
+  border-color: #086b49;
+}
+[data-theme="dark"] .study-tabs [aria-pressed="true"] {
+  background: #91eac8;
+  color: #13342f;
+}
+.tutor progress,
+.records progress {
+  width: 100%;
+  accent-color: #108362;
+  display: block;
+}
+.daily {
+  background: #e8f6ef;
+  color: #104738;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #c9e9d7;
+}
+[data-theme="dark"] .daily {
+  background: #153e39;
+  color: #edfff5;
+  border-color: #4a746e;
+}
+.study-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.study-topics .button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  justify-content: start;
+  padding: 12px;
+}
+.study-topics small {
+  font-weight: 400;
+}
+.daily summary,
+.records summary {
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: bold;
+}
+.records .daily h3 {
+  margin: 0;
+}
+.award {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid #72ac9666;
+  padding-top: 8px;
+  margin-top: 10px;
+}
+.backup {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.backup .filters .button {
+  flex: 1 1 auto;
+}
+.months {
+  max-height: 19rem;
+  overflow: auto;
+  margin-block: 10px;
+}
+.months > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-block: 10px;
+  font-size: 0.9rem;
+}
+.months small {
+  display: block;
+}
+.month-track {
+  height: 14px;
+  background: #90a9ac35;
+  border-radius: 6px;
+}
+.month-track i {
+  display: block;
+  height: 100%;
+  background: #108362;
+  border-radius: 6px;
+}
+[data-theme="dark"] .month-track i {
+  background: #7fe5bb;
+}

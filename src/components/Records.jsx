@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Awards, MonthGraph, Backup } from "./Progress.jsx";
+import { historyStorage } from "../game/backup.js";
+import { readPractice } from "../game/practice.js";
 import { archive, summary } from "../game/records.js";
 function download(rows, format) {
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))];
@@ -30,9 +33,13 @@ function download(rows, format) {
 export default function Records() {
   const [mode, setMode] = useState("全対局"),
     [level, setLevel] = useState("全レベル");
-  let rows;
+  const [, refresh] = useState(0);
+  let rows, records, practice;
   try {
-    rows = archive(localStorage).filter(
+    const storage = historyStorage(localStorage);
+    practice = readPractice(storage);
+    records = archive(storage);
+    rows = records.filter(
       (r) =>
         (mode === "全対局" || r.mode === mode) &&
         (level === "全レベル" || String(r.level) === level),
@@ -45,6 +52,8 @@ export default function Records() {
     last = rows.slice(-20);
   return (
     <div className="records">
+      <Awards records={records} practice={practice} />
+      <Backup onChange={() => refresh((n) => n + 1)} />
       <div className="filters">
         {[
           ["対局区分", mode, setMode, ["全対局", "通常", "練習"]],
@@ -66,6 +75,7 @@ export default function Records() {
       </div>
       {rows.length ? (
         <>
+          <MonthGraph rows={rows} mode={mode} level={level} />
           <h3>順位の推移 · 直近{last.length}対局</h3>
           <div className="trend">
             {last.map((r) => (

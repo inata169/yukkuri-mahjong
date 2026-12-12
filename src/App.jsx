@@ -22,6 +22,7 @@ import { Match } from "./components/Tile.jsx";
 import Tile from "./components/Tile.jsx";
 import Tutor from "./components/Tutor.jsx";
 import { archiveLesson, clearLessons, summaryOf } from "./game/tutor.js";
+import { historyStorage } from "./game/backup.js";
 import Records from "./components/Records.jsx";
 import { archive, record } from "./game/records.js";
 import Comparison from "./components/Comparison.jsx";
@@ -134,13 +135,13 @@ export default function App() {
         localStorage.setItem(SAVE_KEY, session.save());
       if (session.finished)
         try {
-          archive(localStorage, record(session));
+          archive(historyStorage(localStorage), record(session));
         } catch {
           setNotice("対局成績を保存できませんでした。");
         }
       if (session.finished)
         try {
-          archiveLesson(localStorage, session);
+          archiveLesson(historyStorage(localStorage), session);
         } catch {
           setNotice(
             "復習データを保存できませんでした。「家庭教師」で保存済みの問題を管理できます。",
@@ -179,7 +180,7 @@ export default function App() {
       localStorage.setItem(SAVE_KEY, copy.save());
       session.forgetLessons();
     }
-    clearLessons(localStorage);
+    clearLessons(historyStorage(localStorage));
   }
   function newGame() {
     ref.current.session = new Session({ ...session.settings, length }, preset);

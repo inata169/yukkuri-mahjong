@@ -2,7 +2,7 @@ import { uniqueCuts } from "./picks.js";
 import { tileName, WINDS } from "./tiles.js";
 
 export const archiveLimit = 10;
-const archiveKey = "yukkuri-tutor-v1";
+export const archiveKey = "yukkuri-tutor-v1";
 export const topics = [
   [
     "牌効率",

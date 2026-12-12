@@ -1,4 +1,4 @@
-const key = "yukkuri-results-v1";
+export const resultsKey = "yukkuri-results-v1";
 export function record(s) {
   const { log, rank, qijia, defen } = s.game._paipu;
   const row = {
@@ -44,7 +44,7 @@ export function record(s) {
   return row;
 }
 export function archive(storage, row) {
-  const rows = JSON.parse(storage.getItem(key) || "[]");
+  const rows = JSON.parse(storage.getItem(resultsKey) || "[]");
   if (
     !Array.isArray(rows) ||
     !rows.every(
@@ -78,7 +78,7 @@ export function archive(storage, row) {
     throw Error("成績データが不正です");
   if (row && !rows.some((r) => r.id === row.id)) {
     rows.push(row);
-    storage.setItem(key, JSON.stringify(rows));
+    storage.setItem(resultsKey, JSON.stringify(rows));
   }
   return rows;
 }

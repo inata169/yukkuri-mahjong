@@ -14,6 +14,8 @@ import {
   continueHand,
 } from "../game/tutor.js";
 import Tile from "./Tile.jsx";
+import { historyStorage } from "../game/backup.js";
+import Training from "./Training.jsx";
 import Hand from "./Hand.jsx";
 import { Melds } from "./Table.jsx";
 import Analysis from "./Analysis.jsx";
@@ -280,7 +282,7 @@ function Problem({ card, session, retry }) {
 }
 function history() {
   try {
-    return readLessons(localStorage);
+    return readLessons(historyStorage(localStorage));
   } catch {
     return null;
   }
@@ -290,6 +292,7 @@ export default function Tutor({ current, onClear }) {
     [problem, setProblem] = useState(null),
     [confirm, setConfirm] = useState(false),
     [message, setMessage] = useState("");
+  const [training, setTraining] = useState(!current);
   const stats = (rows ?? []).reduce(combine, newTutor().past).stats;
   function open(card) {
     try {
@@ -314,7 +317,26 @@ export default function Tutor({ current, onClear }) {
   }
   return (
     <div className="tutor">
-      {problem ? (
+      {!problem && (
+        <div className="study-tabs">
+          {["毎日の練習", "対局の復習"].map((title, i) => (
+            <button
+              key={title}
+              className="button"
+              aria-pressed={training === (i === 0)}
+              onClick={() => {
+                setTraining(i === 0);
+                setConfirm(false);
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </div>
+      )}
+      {training ? (
+        <Training PublicTable={PublicTable} stats={stats} />
+      ) : problem ? (
         <>
           <button className="text-button" onClick={() => setProblem(null)}>
             ‹ 問題一覧に戻る
