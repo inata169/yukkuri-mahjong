@@ -1,3 +1,4 @@
+import { newTutor, nextRound, observe, validateTutor } from "./tutor.js";
 import { uniqueCuts } from "./picks.js";
 import { shuffle, pcg32 } from "./random.js";
 import { fullSet, normalize } from "./tiles.js";
@@ -508,6 +509,7 @@ export class Session {
     options = {},
   ) {
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
+    this.tutor = newTutor();
     this.history = [];
     this.reviews = [];
     this.matchId =
@@ -539,6 +541,56 @@ export class Session {
   snapshot() {
     return encode(this.game);
   }
+  // Keep only the active hand. Older hands and the seed are not needed to
+  // branch from a decision and would grow each saved problem unnecessarily.
+  lessonSnapshot() {
+    const g = this.game;
+    const copy = Object.assign(Object.create(TrainingGame.prototype), g, {
+      _seed: null,
+      _paipu: { ...g._paipu, log: [g._paipu.log.at(-1)] },
+    });
+    return encode(copy);
+  }
+  static forPractice(card) {
+    const game = decode(card.game);
+    validateGame(game);
+    const s = Object.create(Session.prototype);
+    game._callback = EMPTY;
+    game._sync = true;
+    // Play in memory only, retaining the original CPU levels and styles.
+    Object.assign(s, {
+      game,
+      practice: true,
+      practiceStart: game.model.defen[0],
+      settings: { ...DEFAULT_SETTINGS },
+      history: [],
+      reviews: [],
+      highlights: [],
+      moves: 0,
+      hintsUsed: 0,
+      tutor: newTutor(),
+    });
+    const legal = s.actions();
+    if (
+      !legal.some(
+        (a) =>
+          a.kind === (card.declared ? "riichi" : "discard") &&
+          a.tile === card.pick,
+      ) ||
+      new Set(
+        legal
+          .filter((a) => a.kind === "discard")
+          .map((a) => a.tile.slice(0, 2)),
+      ).size < 2 ||
+      !candidates(s.me).some((c) => c.p === card.pick)
+    )
+      throw Error("打ち直しの局面が不正です。");
+    return s;
+  }
+  forgetLessons() {
+    this.tutor = newTutor();
+    for (const entry of this.history) entry.tutor = this.tutor;
+  }
   restore(snapshot) {
     this.game = decode(snapshot);
     this.game._callback = EMPTY;
@@ -548,6 +600,7 @@ export class Session {
   save() {
     return JSON.stringify({
       version: 1,
+      tutor: this.tutor,
       game: this.snapshot(),
       initial: this.initial,
       settings: this.settings,
@@ -608,6 +661,8 @@ export class Session {
     session.highlights = s.highlights ?? [];
     session.initial = s.initial;
     try {
+      session.tutor = s.tutor ?? newTutor();
+      validateTutor(session.tutor, (card) => Session.forPractice(card));
       const live = decode(s.game);
       validateGame(live);
       const start = session.roundStart;
@@ -782,7 +837,11 @@ export class Session {
     return a;
   }
   step(action, { record = true } = {}) {
-    if (this.finished) return;
+    if (
+      this.finished ||
+      (this.practice && this.roundEnd && !this.game._hule?.length)
+    )
+      return;
     const g = this.game,
       legal = this.actions();
     if (
@@ -795,6 +854,7 @@ export class Session {
     if (record) {
       this.history.push({
         game: this.snapshot(),
+        tutor: this.tutor,
         initial: this.initial,
         reviews: this.reviews.slice(),
         moves: this.moves,
@@ -807,9 +867,20 @@ export class Session {
     }
     if (!action && legal.length) this.assisted = true;
     if (action) {
-      if (action.kind === "discard" || action.kind === "riichi") {
-        const ranked = candidates(this.me),
-          best = ranked[0],
+      const discard = action.kind === "discard" || action.kind === "riichi";
+      const ranked = discard && !this.practice ? candidates(this.me) : null;
+      if (!this.practice)
+        this.tutor = observe(
+          this.tutor,
+          this.me,
+          legal,
+          action,
+          g._reply[0],
+          ranked,
+          () => this.lessonSnapshot(),
+        );
+      if (ranked) {
+        const best = ranked[0],
           pick = action.tile,
           chosen = ranked.find((x) => x.p === pick);
         this.moves++;
@@ -867,6 +938,7 @@ export class Session {
         ].slice(-60);
     }
     if (g._status === "qipai") {
+      this.tutor = nextRound(this.tutor);
       this.roundStart = { moves: this.moves, hintsUsed: this.hintsUsed };
       this.initial = this.snapshot();
       this.reviews = [];
@@ -875,6 +947,7 @@ export class Session {
   undo() {
     const s = this.history.pop();
     if (!s) return false;
+    this.tutor = s.tutor;
     this.restore(s.game);
     this.initial = s.initial;
     this.reviews = s.reviews;
@@ -891,6 +964,7 @@ export class Session {
       if (this.reviews.some((r) => r.delayed || r.gap >= 4))
         this.highlights = this.highlights.slice(0, -1);
     }
+    this.tutor = { ...this.tutor, round: newTutor().round };
     this.moves = this.roundStart.moves;
     this.hintsUsed = this.roundStart.hintsUsed;
     this.hintSeen = false;

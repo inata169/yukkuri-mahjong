@@ -2021,3 +2021,148 @@ select {
 .run-buttons .button {
   flex: 1 1 auto;
 }
+.tutor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.tutor .text-button {
+  justify-self: start;
+}
+.tutor h3 {
+  font-size: 1rem;
+}
+.tutor summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 11px 0;
+}
+.lesson-match,
+.lesson-stat,
+.lesson-table {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 14px;
+}
+.lesson-match article,
+.lesson-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding-block: 12px;
+}
+.lesson-match article,
+.lesson-river {
+  border-top: 1px solid var(--border);
+}
+.lesson-match p,
+.lesson-stat small,
+.lesson-table,
+.lesson-answer p {
+  font-size: 0.88rem;
+}
+.lesson-stat small {
+  grid-column: 1/-1;
+}
+.lesson-table,
+.lesson-river {
+  padding-block: 8px;
+}
+.lesson-line {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lesson-line > .tile-small {
+  width: 26px;
+  height: auto;
+  aspect-ratio: 75/104;
+}
+.lesson-table > .lesson-line {
+  gap: 6px 12px;
+}
+.lesson-answer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.lesson-answer > div {
+  border-left: 4px solid var(--border);
+  padding-inline: 10px;
+}
+.lesson-answer > div + div {
+  border-color: #16a478;
+}
+.tutor .coach,
+.tutor .filters,
+.tutor .analysis {
+  margin-block: 0;
+}
+.tutor .hand-panel {
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: 12px;
+}
+.tutor .your-hand {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  justify-items: center;
+}
+.tutor .hand-actions {
+  flex-direction: column;
+  align-items: stretch;
+  position: static;
+}
+.tutor .discard-actions {
+  flex-wrap: wrap;
+}
+.tutor .discard-actions .button {
+  flex: 1 1 auto;
+}
+.other-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  font-weight: 700;
+}
+.other-choice select {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  max-width: 100%;
+  padding-inline: 8px;
+}
+@media (max-width: 420px) {
+  .lesson-match article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tutor .hand-panel {
+    padding: 8px;
+  }
+  .tutor .your-hand {
+    gap: 6px 3px;
+  }
+  .tutor .hand-title {
+    flex-wrap: wrap;
+  }
+}
+
+[data-theme="dark"] .modal .icon-button {
+  color: #172238;
+}
+[data-theme="dark"] .other-choice select {
+  background: #14232b;
+  color: #fff;
+}
+.tutor .hand-actions p {
+  font-size: 0.85rem;
+}
+.tutor .text-button {
+  min-height: 44px;
+}
