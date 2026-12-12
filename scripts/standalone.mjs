@@ -7,7 +7,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const data = (p, mime) =>
   `data:${mime};base64,${fs.readFileSync(path.join(root, p)).toString("base64")}`;
 let html = read("docs/index.html");
-html = html.replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>/g, "");
+html = html.replace(/^[ \t]*<link rel="(manifest|apple-touch-icon)"[^>]*>\n/gm, "");
 html = html.replace(/<link\b[^>]*href="\.\/fonts\/font\.css"[^>]*>/, () => {
   let css = read("public/fonts/font.css");
   css = css.replace(

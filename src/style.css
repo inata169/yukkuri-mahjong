@@ -1734,3 +1734,57 @@ select {
   color: #162333;
   background: #ffda58;
 }
+.analysis {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 10px;
+  font-size: 0.9rem;
+}
+.analysis summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 8px 0;
+}
+.analysis progress {
+  width: 100%;
+  accent-color: #21946f;
+}
+[data-theme="dark"] .table-shell {
+  background: #07513f;
+}
+[data-theme="dark"]
+  :is(
+    .learning-foot,
+    .app-footer a,
+    .discard-option .tile-count,
+    .coach .text-button
+  ) {
+  color: #a7e2d7;
+}
+.table-shell {
+  overflow: clip;
+}
+.hand-panel {
+  overflow: visible;
+}
+[data-theme="dark"] .header-button:hover {
+  background: #26413d;
+}
+.trend.rates {
+  gap: 2px;
+}
+.rates .pair {
+  display: flex;
+  align-items: end;
+  flex: 1;
+  height: 100%;
+  max-width: 40px;
+  gap: 1px;
+}
+.rates .pair i {
+  width: 50%;
+  background: #238568;
+}
+.rates .pair i + i {
+  background: #cd643c;
+}

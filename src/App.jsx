@@ -456,11 +456,17 @@ export default function App() {
         <Learning
           session={session}
           onPrompt={() => {
+            session.assisted = true;
+            setRevision((n) => n + 1);
             setCopied(false);
             setCopyError(false);
             setModal({ type: "prompt" });
           }}
-          onWhy={() => setModal({ type: "why" })}
+          onWhy={() => {
+            session.assisted = true;
+            setRevision((n) => n + 1);
+            setModal({ type: "why" });
+          }}
           mode={mode}
           paused={paused}
           onMode={() => {

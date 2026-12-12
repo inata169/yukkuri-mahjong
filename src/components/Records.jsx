@@ -81,6 +81,33 @@ export default function Records() {
             ))}
           </div>
           <small>左から古い順。高い棒ほど上位です。</small>
+          <h3>局ごとの和了・放銃の割合</h3>
+          <div className="trend rates">
+            {last.map((r, i) => (
+              <div
+                className="pair"
+                key={r.id}
+                title={
+                  i +
+                  1 +
+                  "戦目 " +
+                  r.rounds +
+                  "局・和了" +
+                  r.wins +
+                  "局・放銃" +
+                  r.losses +
+                  "局"
+                }
+              >
+                {[r.wins, r.losses].map((n, j) => (
+                  <i key={j} style={{ height: (100 * n) / r.rounds + "%" }} />
+                ))}
+              </div>
+            ))}
+          </div>
+          <small>
+            各対局の左が和了率（緑）、右が放銃率（橙）。上端は100%です。
+          </small>
           <table>
             <thead>
               <tr>

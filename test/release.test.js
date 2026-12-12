@@ -68,3 +68,47 @@ test("tenpai estimate uses hand scoring without changing the board", () => {
   const c = candidates(p).find((c) => c.shanten === 0);
   assert.match(points(p, c)[0], /点/);
 });
+import {
+  sample,
+  position,
+  estimates,
+  unseen,
+  rollout,
+} from "../src/game/simulation.js";
+test("paired differences use within-wall covariance; small and degenerate samples deferred", () => {
+  const rows = Array.from({ length: 40 }, (_, i) => [
+    { net: i * 100 },
+    { net: i * 100 + (i % 2) * 20 },
+  ]);
+  const r = estimates(rows)[1];
+  assert.equal(r.delta, 10);
+  assert.ok(r.half > 3 && r.half < 3.2);
+  assert.equal(estimates(rows.slice(0, 2))[1].half, null);
+  assert.equal(estimates(rows)[0].half, null);
+});
+test("worker input excludes live hidden hands and wall; paired draws are reusable", () => {
+  const s = new Session({}, "normal", { seed: 7 }),
+    pos = position(s.me);
+  const draw = sample(pos, unseen(pos));
+  const copy = JSON.stringify(draw);
+  const discard = s.actions().find((a) => a.kind === "discard").tile;
+  const a = rollout(pos, draw, discard);
+  assert.ok(Number.isFinite(a.net));
+  assert.deepEqual(a, rollout(pos, draw, discard));
+  assert.equal(JSON.stringify(draw), copy);
+  s.game.model.shan._pai.reverse();
+  s.game.model.shoupai[2] = new M.Shoupai();
+  s.updateSettings({ reveal: true, wall: true });
+  assert.deepEqual(position(s.me), pos);
+});
+test("riichi sampling returns tenpai and conserves all unseen tiles", () => {
+  const pos = position(new Session({}, "normal", { seed: 27 }).me);
+  pos.ready[2] = true;
+  const pool = unseen(pos),
+    draw = sample(pos, pool);
+  assert.equal(M.Util.xiangting(new M.Shoupai(draw.hands[2])), 0);
+  assert.deepEqual(
+    [...draw.hands.flat(), ...draw.wall].sort(),
+    [...pool, ...pos.dora].sort(),
+  );
+});

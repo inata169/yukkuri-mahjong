@@ -1,3 +1,4 @@
+import Analysis from "./Analysis.jsx";
 import { speak } from "../game/speech.js";
 import { points, explain, defense } from "../game/teacher.js";
 import Tile from "./Tile.jsx";
@@ -135,6 +136,17 @@ export default function DiscardHints({
           ))}
         </details>
       ) : null}
+      {options.length > 1 && (
+        <Analysis
+          key={JSON.stringify([
+            player.shoupai.toString(),
+            player.shan.paishu,
+            options.map((o) => o.p),
+          ])}
+          player={player}
+          options={options}
+        />
+      )}
     </section>
   );
 }

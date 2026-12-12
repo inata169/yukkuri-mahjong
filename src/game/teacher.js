@@ -89,7 +89,7 @@ export function callChoices(player, actions) {
         if (a.meld.match(/\d/g).length === 4)
           return a.label + "：嶺上牌を引いてから打牌します。リーチ不可。";
         h.fulou(a.meld);
-        view = afterCall(player, h);
+        view = afterCall(player, h.clone());
         const next = candidates(view)[0];
         if (!next) return a.label + "：比較できません";
         cut = " → " + tileName(next.p) + "切り";
@@ -112,7 +112,7 @@ export function callChoices(player, actions) {
         "・最大" +
         count +
         "枚。" +
-        (h.menqian ? "門前を維持。" : "リーチ不可。") +
+        (h.menqian ? "門前を維持。条件が整えばリーチ可能。" : "リーチ不可。") +
         (roles.length
           ? roles.join("・") + "確定"
           : "役牌未確定。タンヤオなら2〜8だけで完成させます。")
