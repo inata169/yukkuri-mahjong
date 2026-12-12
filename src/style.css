@@ -2371,3 +2371,81 @@ select {
 [data-theme="dark"] .month-track i {
   background: #7fe5bb;
 }
+
+/* 守備の家庭教師 */
+.defense {
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: .9rem;
+  --wash: #eff7f5;
+  --warning: #994312;
+}
+[data-theme="dark"] .defense {
+  --wash: #163b38;
+  --warning: #ffc093;
+}
+.defense-title {
+  display: flex;
+  width: 100%;
+  padding: 12px;
+  align-items: center;
+  text-align: left;
+  font-size: 1rem;
+  font-weight: 700;
+  gap: 10px;
+  background: var(--wash);
+  color: var(--deep);
+  border: 0;
+}
+.defense-title span {flex:1;}
+.defense-title svg, .risk-row svg {flex-shrink:0;}
+.defense-title[aria-expanded="true"] svg:last-child,
+.risk-row[open] svg {transform:rotate(180deg);}
+.defense small, .sound-settings small {display:block; font-size:.83rem; font-weight:400; line-height:1.55;}
+.defense-body {padding:12px; overflow-wrap:anywhere;}
+.defense-body p {margin:6px 0 10px;}
+.defense-body h3 {margin:10px 0 0; font-size:1rem;}
+.defense progress {width:100%;accent-color:var(--green);}
+.risk-context {font-size:.86rem;}
+.risk-context b {color:var(--warning);}
+.guard-choice {display:flex; align-items:center; gap:10px; background:var(--wash);padding:10px;border-radius:8px;}
+.guard-choice p {margin:0;}
+.guard-choice strong {color:var(--deep);}
+.deal-help {margin:6px 0; font-size:.9rem;}
+.deal-help summary,.risk-list > summary {
+  font-weight:700;
+  color:var(--deep);
+  padding:10px 0;
+  min-height:44px;
+  cursor:pointer;
+}
+.risk-list {margin-top:6px;}
+.risk-head,.risk-row > summary {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.75fr) 16px;
+  align-items:center;
+  gap:4px;
+  border-bottom:1px solid var(--border);
+  text-align:center;
+  padding:8px 0;
+  line-height:1.45;
+  font-size:.84rem;
+  font-variant-numeric:tabular-nums;
+}
+.risk-head {font-size:.78rem;color:var(--muted);}
+.risk-row > summary {list-style:none;cursor:pointer;min-height:52px;}
+.risk-row > summary::-webkit-details-marker {display:none;}
+.risk-row > summary b {text-align:right;}
+.risk-tile {display:flex;align-items:center;gap:4px;font-weight:700;}
+.risk-tag {font-weight:700;}
+.risk-safe .risk-tag, .risk-partial .risk-tag {color:var(--deep);}
+.risk-care .risk-tag {color:var(--warning);background:#da79251c;border-radius:6px;}
+.risk-info {background:var(--wash);padding:10px;border-radius:8px;margin:6px 0;}
+.risk-info .risk-person {padding:7px 0;border-top:1px solid var(--border);}
+.risk-person b {float:right;}
+.risk-person p {margin:3px 0;}
+.risk-cost {display:grid; grid-template-columns:minmax(0,1fr) auto;gap:6px;font-size:.84rem;}
+.risk-cost dd {margin:0;text-align:right;font-weight:700;}
+.sound-settings input {flex-shrink:0;}

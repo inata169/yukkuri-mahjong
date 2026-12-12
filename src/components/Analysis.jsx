@@ -1,3 +1,4 @@
+import DealInHelp from "./DealInHelp.jsx";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import SimulationWorker from "../game/simulation.worker.js?worker&inline";
 import { position } from "../game/simulation.js";
@@ -32,7 +33,7 @@ function Results({ names, result, target }) {
   return (
     <>
       <table className="cut-table mc-table">
-        <caption>モンテカルロ解析の結果</caption>
+        <caption>モンテカルロ解析の結果（この局の最後まで）</caption>
         <thead>
           <tr>
             <th scope="col">初手</th>
@@ -57,7 +58,7 @@ function Results({ names, result, target }) {
             ))}
           </tr>
           <tr>
-            <th scope="row">放銃率</th>
+            <th scope="row">ロンされる確率</th>
             {result.map((r, i) => (
               <td key={i}>{rate(r.loss)}</td>
             ))}
@@ -70,6 +71,10 @@ function Results({ names, result, target }) {
           </tr>
         </tbody>
       </table>
+      <small>
+        「ロンされる確率」（放銃率）は、この1枚とその後の打牌を含みます。今の1枚だけを調べるには、対局中の「守備の家庭教師」を開きます。
+      </small>
+      <DealInHelp />
       {result.slice(1).map((r, i) => (
         <p key={i} className="difference">
           <strong>
