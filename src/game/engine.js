@@ -1,10 +1,24 @@
+import { shuffle, pcg32 } from "./random.js";
+import { fullSet, normalize } from "./tiles.js";
 import M from "@kobalab/majiang-core";
 import { candidates, yakuPaths, makePrompt } from "./advice.js";
 import { tileName, meldName, WINDS, parseTiles } from "./tiles.js";
-import { CPU_TYPES, improvedCandidates, chooseImprovedCall } from "./strategy.js";
+import {
+  CPU_TYPES,
+  STYLES,
+  plan,
+  improvedCandidates,
+  chooseImprovedCall,
+} from "./strategy.js";
 
 export const DEFAULT_SETTINGS = {
   cpu: "improved",
+  styles: ["standard", "standard", "standard"],
+  dark: false,
+  voice: false,
+  size: "normal",
+  font: "normal",
+  side: "right",
   level: 2,
   hints: "ask",
   reveal: false,
@@ -38,17 +52,55 @@ function hash(text) {
 }
 
 class TrainingPlayer extends M.Player {
-  constructor(level, cpu = "legacy") {
+  constructor(level, cpu = "legacy", style = "standard") {
     super();
     this.level = level;
     this.cpu = cpu;
+    this.style = style;
+  }
+  // Only observed events. Unlike action_dapai, these methods run exactly
+  // once even when settings change and a pending decision is re-evaluated.
+  qipai(msg) {
+    this.riichiInfo = [null, null, null, null];
+    super.qipai(msg);
+  }
+  dapai(msg) {
+    const info = (this.riichiInfo ??= [null, null, null, null]);
+    info.forEach((r, i) => {
+      if (!r) return;
+      if (i === msg.l) r.ippatsu = false;
+      else if (!r.passed.includes(normalize(msg.p)))
+        r.passed.push(normalize(msg.p));
+    });
+    if (msg.p.endsWith("*")) {
+      const first =
+        !this.model.he[msg.l]._pai.length &&
+        this.model.shoupai.every((h) => !h._fulou.length);
+      info[msg.l] = { double: first, ippatsu: true, passed: [] };
+    }
+    super.dapai(msg);
+  }
+  cancelIppatsu() {
+    for (const r of this.riichiInfo || []) if (r) r.ippatsu = false;
+  }
+  fulou(msg) {
+    this.cancelIppatsu();
+    super.fulou(msg);
+  }
+  gang(msg) {
+    this.cancelIppatsu();
+    super.gang(msg);
   }
   chooseDiscard() {
-    const a = this.cpu === "improved" ? improvedCandidates(this, this.level) : candidates(this, this.level),
+    const a =
+        this.cpu === "improved"
+          ? improvedCandidates(this, this.level)
+          : candidates(this, this.level),
       n = hash(this.shoupai.toString() + this.he._pai.join(""));
     const c = this.level === 1 ? (n % 3 === 0 ? a[n % a.length] : a[0]) : a[0];
     const riichi =
       this.level >= 2 &&
+      !(this.cpu === "improved" && plan(this).risk > 1.4 && c.risk > 0) &&
       this.allow_lizhi(this.shoupai, c.p) &&
       (this.level < 5 ||
         !this.model.shoupai.some((s, i) => i !== this._menfeng && s.lizhi) ||
@@ -90,7 +142,8 @@ class TrainingPlayer extends M.Player {
     if (this.canWin(data)) return this._callback({ hule: "-" });
     if (this.level < 3 || this.shoupai.lizhi) return this._callback();
     if (this.cpu === "improved") {
-      const tile = data.p.slice(0, 2) + "_+=-"[(4 + data.l - this._menfeng) % 4];
+      const tile =
+        data.p.slice(0, 2) + "_+=-"[(4 + data.l - this._menfeng) % 4];
       const meld = chooseImprovedCall(this, tile, this.level);
       return this._callback(meld ? { fulou: meld } : {});
     }
@@ -141,13 +194,38 @@ class TrainingPlayer extends M.Player {
   }
 }
 
+// The rules library normally shuffles inside new Shan(). For simulation and
+// seeded comparisons we supply the entire wall and never consume global randomness.
+function wallFromTiles(rule, tiles) {
+  return Object.assign(Object.create(M.Shan.prototype), {
+    _rule: rule,
+    _pai: tiles,
+    _baopai: [tiles[4]],
+    _fubaopai: [tiles[9]],
+    _weikaigang: false,
+    _closed: false,
+  });
+}
+export function simulationGame(length) {
+  const g = new TrainingGame(
+    { ...DEFAULT_SETTINGS, length, level: 3 },
+    "normal",
+  );
+  g.kaiju(0);
+  g.qipai(wallFromTiles(g._rule, fullSet()));
+  return g;
+}
 class TrainingGame extends M.Game {
   constructor(settings, preset, options = {}) {
     super(
       Array.from(
         { length: 4 },
-        (_, i) => new TrainingPlayer(i === 0 && !options.cpuById ? 5 : settings.level,
-          options.cpuById?.[i] || settings.cpu),
+        (_, i) =>
+          new TrainingPlayer(
+            i === 0 && !options.cpuById ? 5 : settings.level,
+            options.cpuById?.[i] || settings.cpu,
+            options.cpuById ? "standard" : settings.styles[i - 1],
+          ),
       ),
       EMPTY,
       M.rule({ 場数: settings.length, 延長戦方式: 0 }),
@@ -178,18 +256,13 @@ class TrainingGame extends M.Game {
   }
   qipai(shan) {
     if (!shan) {
-      shan = new M.Shan(this._rule);
-      if (this._seed != null) {
-        shan._pai.sort();
-        let seed = (this._seed + Math.imul(this._handNumber + 1, 0x9e3779b9)) >>> 0;
-        for (let i = shan._pai.length - 1; i > 0; i--) {
-          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-          const j = seed % (i + 1);
-          [shan._pai[i], shan._pai[j]] = [shan._pai[j], shan._pai[i]];
-        }
-        shan._baopai = [shan._pai[4]];
-        shan._fubaopai = [shan._pai[9]];
-      }
+      shan =
+        this._seed == null
+          ? new M.Shan(this._rule)
+          : wallFromTiles(
+              this._rule,
+              shuffle(fullSet(), pcg32(this._seed, 1000 + this._handNumber)),
+            );
     }
     this._handNumber = (this._handNumber || 0) + 1;
     if (PRESET_HANDS[this._preset]) {
@@ -256,7 +329,7 @@ function decode(value) {
   if (value == null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map(decode);
   const obj =
-    value.$type && TYPES[value.$type]
+    typeof value.$type === "string" && Object.hasOwn(TYPES, value.$type)
       ? Object.create(TYPES[value.$type].prototype)
       : {};
   for (const [k, v] of Object.entries(value))
@@ -275,8 +348,7 @@ function decode(value) {
 function validateGame(game) {
   const four = (a, valid) =>
     Array.isArray(a) && a.length === 4 && a.every(valid);
-  const integer = (n, min, max) =>
-    Number.isInteger(n) && n >= min && n <= max;
+  const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   const tile = (p) => typeof p === "string" && !!M.Shoupai.valid_pai(p);
   const board = (m) => {
     if (
@@ -290,58 +362,148 @@ function validateGame(game) {
       !integer(m.jushu, 0, 15) ||
       !integer(m.changbang, 0, 10000) ||
       !integer(m.lizhibang, 0, 10000) ||
-      !four(m.shoupai, (h) =>
-        h instanceof M.Shoupai &&
-        integer(h._bingpai?._, 0, 14) &&
-        ["m", "p", "s", "z"].every((s) =>
-          Array.isArray(h._bingpai?.[s]) &&
-          h._bingpai[s].length === (s === "z" ? 8 : 10) &&
-          h._bingpai[s].every((n) => integer(n, 0, 4)),
-        ) &&
-        Array.isArray(h._fulou) && h._fulou.length <= 4 &&
-        h._fulou.every((meld) => typeof meld === "string" && meld.length <= 6 && M.Shoupai.valid_mianzi(meld)),
+      !four(
+        m.shoupai,
+        (h) =>
+          h instanceof M.Shoupai &&
+          integer(h._bingpai?._, 0, 14) &&
+          ["m", "p", "s", "z"].every(
+            (s) =>
+              Array.isArray(h._bingpai?.[s]) &&
+              h._bingpai[s].length === (s === "z" ? 8 : 10) &&
+              h._bingpai[s].every((n) => integer(n, 0, 4)),
+          ) &&
+          Array.isArray(h._fulou) &&
+          h._fulou.length <= 4 &&
+          h._fulou.every(
+            (meld) =>
+              typeof meld === "string" &&
+              meld.length <= 6 &&
+              M.Shoupai.valid_mianzi(meld),
+          ),
       ) ||
-      !four(m.he, (h) => h instanceof M.He && Array.isArray(h._pai) && h._pai.length <= 136 &&
-        h._pai.every(tile) && h._find && typeof h._find === "object") ||
-      !m.shan || !integer(m.shan.paishu, 0, 122) ||
-      !Array.isArray(m.shan.baopai) || m.shan.baopai.length > 5 || !m.shan.baopai.every(tile)
-    ) throw new Error("保存データが不完全です");
+      !four(
+        m.he,
+        (h) =>
+          h instanceof M.He &&
+          Array.isArray(h._pai) &&
+          h._pai.length <= 136 &&
+          h._pai.every(tile) &&
+          h._find &&
+          typeof h._find === "object",
+      ) ||
+      !m.shan ||
+      !integer(m.shan.paishu, 0, 122) ||
+      !Array.isArray(m.shan.baopai) ||
+      m.shan.baopai.length > 5 ||
+      !m.shan.baopai.every(tile)
+    )
+      throw new Error("保存データが不完全です");
   };
   if (
     !(game instanceof TrainingGame) ||
-    !["qipai", "zimo", "dapai", "fulou", "gang", "gangzimo", "hule", "pingju", "jieju"].includes(game._status) ||
-    !Array.isArray(game._reply) || !Array.isArray(game._paipu?.log) ||
-    !game._rule || typeof game._rule !== "object" ||
-    !four(game._players, (p) => p instanceof TrainingPlayer &&
-      p.model instanceof M.Board && integer(p._menfeng, 0, 3))
-  ) throw new Error("保存データが不完全です");
+    ![
+      "qipai",
+      "zimo",
+      "dapai",
+      "fulou",
+      "gang",
+      "gangzimo",
+      "hule",
+      "pingju",
+      "jieju",
+    ].includes(game._status) ||
+    !Array.isArray(game._reply) ||
+    !Array.isArray(game._paipu?.log) ||
+    !game._paipu.log.length ||
+    game._paipu.log.some(
+      (events) =>
+        !Array.isArray(events) ||
+        !integer(events[0]?.qipai?.jushu, 0, 3) ||
+        events.some(
+          (e) =>
+            !e ||
+            typeof e !== "object" ||
+            (e.hule &&
+              (!Array.isArray(e.hule.hupai) ||
+                !e.hule.hupai.every((h) => typeof h?.name === "string") ||
+                !Number.isFinite(e.hule.defen))) ||
+            (e.dapai && !tile(e.dapai.p)),
+        ),
+    ) ||
+    !game._rule ||
+    typeof game._rule !== "object" ||
+    !four(
+      game._players,
+      (p) =>
+        p instanceof TrainingPlayer &&
+        (p.riichiInfo === undefined ||
+          four(
+            p.riichiInfo,
+            (r) =>
+              r === null ||
+              (r &&
+                typeof r.double === "boolean" &&
+                typeof r.ippatsu === "boolean" &&
+                Array.isArray(r.passed) &&
+                r.passed.length <= 34 &&
+                r.passed.every(tile)),
+          )) &&
+        p.model instanceof M.Board &&
+        integer(p._menfeng, 0, 3),
+    )
+  )
+    throw new Error("保存データが不完全です");
   // Bound the private wall directly, before validating derived board fields.
-  if (!(game.model.shan instanceof M.Shan) ||
-      !Array.isArray(game.model.shan._pai) ||
-      !integer(game.model.shan._pai.length, 14, 136) ||
-      !game.model.shan._pai.every(tile))
+  if (
+    !(game.model.shan instanceof M.Shan) ||
+    !Array.isArray(game.model.shan._pai) ||
+    !integer(game.model.shan._pai.length, 14, 136) ||
+    !game.model.shan._pai.every(tile)
+  )
     throw new Error("山の保存データが不完全です");
   board(game.model);
   for (const player of game._players) board(player.model);
   if (game._status === "hule" || game._event?.hule) {
     const h = game._event?.hule;
-    if (!h || typeof h.shoupai !== "string" || h.shoupai.length > 64 ||
-        h.shoupai.split(",").length > 5 || !Number.isFinite(h.defen) ||
-        !integer(h.l, 0, 3) || !four(h.fenpei, Number.isFinite) ||
-        !Array.isArray(h.hupai) || h.hupai.length > 64 || !h.hupai.every((x) => typeof x.name === "string"))
+    if (
+      !h ||
+      typeof h.shoupai !== "string" ||
+      h.shoupai.length > 64 ||
+      h.shoupai.split(",").length > 5 ||
+      !Number.isFinite(h.defen) ||
+      !integer(h.l, 0, 3) ||
+      !four(h.fenpei, Number.isFinite) ||
+      !Array.isArray(h.hupai) ||
+      h.hupai.length > 64 ||
+      !h.hupai.every((x) => typeof x.name === "string")
+    )
       throw new Error("和了の保存データが不完全です");
   }
-  if (game._status === "pingju" &&
-      (!game._event?.pingju || !four(game._event.pingju.fenpei, Number.isFinite)))
+  if (
+    game._status === "pingju" &&
+    (!game._event?.pingju || !four(game._event.pingju.fenpei, Number.isFinite))
+  )
     throw new Error("流局の保存データが不完全です");
 }
 
 export class Session {
-  constructor(settings = { ...DEFAULT_SETTINGS }, preset = "normal", options = {}) {
+  constructor(
+    settings = { ...DEFAULT_SETTINGS },
+    preset = "normal",
+    options = {},
+  ) {
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
     this.history = [];
     this.reviews = [];
-    this.assisted = false;
+    this.matchId =
+      Date.now().toString(36) + Math.random().toString(36).slice(2);
+    this.mixed = this.hintSeen = false;
+    this.moves = this.hintsUsed = 0;
+    this.roundStart = { moves: 0, hintsUsed: 0 };
+    this.highlights = [];
+    this.assisted =
+      preset !== "normal" || this.settings.reveal || this.settings.wall;
     this.game = new TrainingGame(this.settings, preset, options);
     this.game.kaiju(0);
     this.game.reply_kaiju();
@@ -377,6 +539,13 @@ export class Session {
       settings: this.settings,
       reviews: this.reviews.slice(-60),
       assisted: this.assisted,
+      matchId: this.matchId,
+      moves: this.moves,
+      roundStart: this.roundStart,
+      highlights: this.highlights,
+      hintsUsed: this.hintsUsed,
+      mixed: this.mixed,
+      hintSeen: this.hintSeen,
     });
   }
   static load(text) {
@@ -386,6 +555,14 @@ export class Session {
     const session = Object.create(Session.prototype);
     session.settings = { ...DEFAULT_SETTINGS, cpu: "legacy", ...s.settings };
     if (
+      !Array.isArray(session.settings.styles) ||
+      session.settings.styles.length !== 3 ||
+      !session.settings.styles.every((x) => Object.hasOwn(STYLES, x)) ||
+      typeof session.settings.dark !== "boolean" ||
+      typeof session.settings.voice !== "boolean" ||
+      !["small", "normal", "large"].includes(session.settings.size) ||
+      !["small", "normal", "large"].includes(session.settings.font) ||
+      !["left", "right"].includes(session.settings.side) ||
       !Object.hasOwn(CPU_TYPES, session.settings.cpu) ||
       ![1, 2, 3, 4, 5].includes(session.settings.level) ||
       !["ask", "always", "off"].includes(session.settings.hints) ||
@@ -393,20 +570,78 @@ export class Session {
       ![1, 2].includes(session.settings.length) ||
       typeof session.settings.reveal !== "boolean" ||
       typeof session.settings.wall !== "boolean"
-    ) throw new Error("保存された設定が不正です");
+    )
+      throw new Error("保存された設定が不正です");
     session.history = [];
     session.reviews = s.reviews || [];
-    session.assisted = !!s.assisted;
+    session.matchId =
+      typeof s.matchId === "string"
+        ? s.matchId
+        : "old-" + hash(JSON.stringify(s.initial));
+    session.assisted =
+      !!s.assisted ||
+      !s.matchId ||
+      session.settings.reveal ||
+      session.settings.wall;
+    session.mixed = !!s.mixed;
+    session.hintSeen = !!s.hintSeen;
+    session.moves = Number.isSafeInteger(s.moves) ? s.moves : 0;
+    session.hintsUsed = Number.isSafeInteger(s.hintsUsed) ? s.hintsUsed : 0;
+    session.roundStart = s.roundStart ?? {
+      moves: Math.max(0, session.moves - (session.reviews.length || 0)),
+      hintsUsed: 0,
+    };
+    session.highlights = s.highlights ?? [];
     session.initial = s.initial;
     try {
-      validateGame(decode(s.game));
+      const live = decode(s.game);
+      validateGame(live);
+      const start = session.roundStart;
+      if (
+        !Array.isArray(session.highlights) ||
+        session.highlights.length > 60 ||
+        session.highlights.some(
+          (x) => typeof x !== "string" || x.length > 200,
+        ) ||
+        !Number.isSafeInteger(start.moves) ||
+        !Number.isSafeInteger(start.hintsUsed) ||
+        start.moves < 0 ||
+        start.hintsUsed < 0 ||
+        start.moves > session.moves ||
+        start.hintsUsed > session.hintsUsed ||
+        start.hintsUsed > start.moves ||
+        session.hintsUsed > session.moves ||
+        session.matchId.length > 128
+      )
+        throw Error();
+      if (
+        live._status === "jieju" &&
+        (!Array.isArray(live._paipu.defen) ||
+          live._paipu.defen.length !== 4 ||
+          !live._paipu.defen.every(Number.isFinite) ||
+          !Array.isArray(live._paipu.rank) ||
+          live._paipu.rank.length !== 4 ||
+          !live._paipu.rank.every((r) => [1, 2, 3, 4].includes(r)))
+      )
+        throw Error();
       const initial = decode(s.initial);
       validateGame(initial);
-      if (initial._status !== "qipai" || !Array.isArray(session.reviews) ||
-          session.reviews.length > 60 ||
-          !session.reviews.every((r) => r && typeof r.pick === "string" &&
-            M.Shoupai.valid_pai(r.pick) && typeof r.best === "string" &&
-            M.Shoupai.valid_pai(r.best) && Number.isFinite(r.shanten)))
+      if (
+        initial._status !== "qipai" ||
+        !Array.isArray(session.reviews) ||
+        session.reviews.length > 60 ||
+        !session.reviews.every(
+          (r) =>
+            r &&
+            (r.round == null ||
+              (typeof r.round === "string" && r.round.length <= 50)) &&
+            typeof r.pick === "string" &&
+            M.Shoupai.valid_pai(r.pick) &&
+            typeof r.best === "string" &&
+            M.Shoupai.valid_pai(r.best) &&
+            Number.isFinite(r.shanten),
+        )
+      )
         throw new Error("保存データが不完全です");
       session.restore(s.game);
       session.actions();
@@ -414,33 +649,51 @@ export class Session {
       session.prompt();
       candidates(session.me);
     } catch {
-      throw new Error("保存データが不完全です。元の対局ファイルを選んでください。");
+      throw new Error(
+        "保存データが不完全です。元の対局ファイルを選んでください。",
+      );
     }
     return session;
   }
   updateSettings(settings) {
+    if (
+      settings.level &&
+      settings.level !== this.settings.level &&
+      (this.moves ||
+        this.game._handNumber > 1 ||
+        this.game.model.he.some((h) => h._pai.length))
+    )
+      this.mixed = true;
     this.settings = { ...this.settings, ...settings };
+    if (settings.wall || settings.reveal) this.assisted = true;
     const g = this.game;
     for (let id = 0; id < 4; id++) {
       const player = g._players[id];
       const level = id === 0 ? 5 : this.settings.level;
-      if (player.level === level && (player.cpu || "legacy") === this.settings.cpu) continue;
+      if (
+        (player.style || "standard") ===
+          (this.settings.styles[id - 1] || "standard") &&
+        player.level === level &&
+        (player.cpu || "legacy") === this.settings.cpu
+      )
+        continue;
       player.level = level;
+      player.style = this.settings.styles[id - 1] || "standard";
       player.cpu = this.settings.cpu;
       // Replies are already queued when a snapshot is taken. Reconsider only
       // decisions, never replay the event that updated the player's board.
       // Keep wins: Player.dapai marks temporary furiten after choosing a reply.
       if (g._reply[id]?.hule) continue;
       const callback = player._callback;
-      player._callback = (reply) => { g._reply[id] = reply || {}; };
+      player._callback = (reply) => {
+        g._reply[id] = reply || {};
+      };
       try {
         const l = g.model.lunban;
         if (g._status === "zimo" || g._status === "gangzimo")
           player.action_zimo({ l }, g._status === "gangzimo");
-        else if (g._status === "dapai")
-          player.action_dapai({ l, p: g._dapai });
-        else if (g._status === "fulou")
-          player.action_fulou(g._event.fulou);
+        else if (g._status === "dapai") player.action_dapai({ l, p: g._dapai });
+        else if (g._status === "fulou") player.action_fulou(g._event.fulou);
       } finally {
         player._callback = callback;
       }
@@ -523,23 +776,41 @@ export class Session {
         game: this.snapshot(),
         initial: this.initial,
         reviews: this.reviews.slice(),
+        moves: this.moves,
+        hintsUsed: this.hintsUsed,
+        hintSeen: this.hintSeen,
+        roundStart: this.roundStart,
+        highlights: this.highlights,
       });
       if (this.history.length > 24) this.history.shift();
     }
+    if (!action && legal.length) this.assisted = true;
     if (action) {
       if (action.kind === "discard" || action.kind === "riichi") {
-        const best = candidates(this.me)[0],
-          pick = action.tile;
+        const ranked = candidates(this.me),
+          best = ranked[0],
+          pick = action.tile,
+          chosen = ranked.find((x) => x.p === pick);
+        this.moves++;
+        if (this.hintSeen) this.hintsUsed++;
         this.reviews.push({
-          round: `${WINDS[g.model.zhuangfeng]}${g.model.jushu + 1}局`,
+          round: `${WINDS[g.model.zhuangfeng]}${g.model.jushu + 1}局 ${g.model.changbang}本場`,
           pick,
           best: best?.p,
           remaining: best?.remaining,
-          shanten: best?.shanten,
+          gap:
+            chosen &&
+            best.score > chosen.score &&
+            chosen.shanten === best.shanten
+              ? best.remaining - chosen.remaining
+              : 0,
+          delayed: chosen?.shanten > best.shanten,
+          shanten: chosen?.shanten ?? best?.shanten,
         });
       }
       g._reply[0] = action.reply;
     }
+    this.hintSeen = false;
     const methods = {
       kaiju: "reply_kaiju",
       qipai: "reply_qipai",
@@ -552,7 +823,27 @@ export class Session {
       pingju: "reply_pingju",
     };
     g[methods[g._status]]();
+    if (g._status === "qipai" || g._status === "jieju") {
+      const mark = this.reviews
+        .map((r, i) => ({ ...r, turn: i + 1 }))
+        .find((r) => r.delayed || r.gap >= 4);
+      if (mark)
+        this.highlights = [
+          ...this.highlights,
+          (mark.round ?? "この局") +
+            "・" +
+            mark.turn +
+            "手目 " +
+            tileName(mark.pick) +
+            " → " +
+            tileName(mark.best) +
+            (mark.delayed
+              ? " でテンパイに近づく"
+              : " で受け入れ最大＋" + mark.gap + "枚"),
+        ].slice(-60);
+    }
     if (g._status === "qipai") {
+      this.roundStart = { moves: this.moves, hintsUsed: this.hintsUsed };
       this.initial = this.snapshot();
       this.reviews = [];
     }
@@ -563,10 +854,22 @@ export class Session {
     this.restore(s.game);
     this.initial = s.initial;
     this.reviews = s.reviews;
+    this.moves = s.moves;
+    this.hintsUsed = s.hintsUsed;
+    this.hintSeen = s.hintSeen;
+    this.highlights = s.highlights;
+    this.roundStart = s.roundStart;
     this.assisted = true;
     return true;
   }
   replay() {
+    if (this.finished) {
+      if (this.reviews.some((r) => r.delayed || r.gap >= 4))
+        this.highlights = this.highlights.slice(0, -1);
+    }
+    this.moves = this.roundStart.moves;
+    this.hintsUsed = this.roundStart.hintsUsed;
+    this.hintSeen = false;
     this.restore(this.initial);
     this.history = [];
     this.reviews = [];

@@ -1,5 +1,5 @@
 import { LEVELS, PRESETS } from "../game/engine.js";
-import { CPU_TYPES } from "../game/strategy.js";
+import { STYLES, CPU_TYPES } from "../game/strategy.js";
 export default function Settings({
   settings,
   onChange,
@@ -13,12 +13,31 @@ export default function Settings({
   return (
     <div className="settings">
       <label>
-        CPUの種類
-        <select value={settings.cpu} onChange={(e) => onChange({ cpu: e.target.value })}>
-          {Object.entries(CPU_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        操作する手
+        <select
+          value={settings.side}
+          onChange={(e) => onChange({ side: e.target.value })}
+        >
+          <option value="left">左手</option>
+          <option value="right">右手</option>
         </select>
       </label>
-      <p className="muted">改善版はレベル3から鳴きを比較し、4・5ではスジ・壁・相手の鳴きも守備の目安にします。相手3人と自動操作に反映します。ヒントは従来の基準です。</p>
+      <label>
+        CPUの種類
+        <select
+          value={settings.cpu}
+          onChange={(e) => onChange({ cpu: e.target.value })}
+        >
+          {Object.entries(CPU_TYPES).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">
+        改善版はレベル3から鳴きを比較し、4・5ではスジ・壁・相手の鳴きも守備の目安にします。相手3人と自動操作に反映します。ヒントは従来の基準です。
+      </p>
       <label>
         ヒントの出し方
         <select
@@ -30,6 +49,65 @@ export default function Settings({
           <option value="off">ヒントなし</option>
         </select>
       </label>
+      <fieldset>
+        <legend>画面と音声</legend>
+        {[
+          ["size", "手牌"],
+          ["font", "文字"],
+        ].map(([k, label]) => (
+          <label key={k}>
+            {label}の大きさ
+            <select
+              value={settings[k]}
+              onChange={(e) => onChange({ [k]: e.target.value })}
+            >
+              <option value="small">小</option>
+              <option value="normal">標準</option>
+              <option value="large">大</option>
+            </select>
+          </label>
+        ))}
+        {["dark", "voice"].map((k) => (
+          <label className="switch-label" key={k}>
+            {k === "dark" ? "ダークモード" : "牌の読み上げ・解説の音声ボタン"}
+            <input
+              type="checkbox"
+              disabled={k === "voice" && !window.speechSynthesis}
+              checked={settings[k]}
+              onChange={(e) => onChange({ [k]: e.target.checked })}
+            />
+          </label>
+        ))}
+      </fieldset>
+      {settings.cpu === "improved" && (
+        <fieldset>
+          <legend>相手の打ち方</legend>
+          {settings.styles.map((style, i) => (
+            <label key={i}>
+              {["こはる", "あおい", "ひなた"][i]}
+              <select
+                value={style}
+                onChange={(e) =>
+                  onChange({
+                    styles: settings.styles.map((x, j) =>
+                      i === j ? e.target.value : x,
+                    ),
+                  })
+                }
+              >
+                {Object.entries(STYLES).map(([v, label]) => (
+                  <option key={v} value={v}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <small>
+            「従来どおり」以外では終盤の残り局数・オーラスの順位・点差を考慮します。鳴きはレベル3からです。
+          </small>
+        </fieldset>
+      )}
       <fieldset>
         <legend>CPUの強さ</legend>
         <div className="levels">

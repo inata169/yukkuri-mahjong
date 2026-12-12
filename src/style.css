@@ -1510,13 +1510,386 @@ select {
   border: 0;
 }
 /* CPU comparison runs off the UI thread so Stop stays responsive. */
-.comparison-controls { display: grid; gap: 14px; border: 1px solid #d5dedf; border-radius: 10px; padding: 16px; }
-.comparison-controls label { display: grid; gap: 6px; }
-.comparison-controls input, .comparison-controls select { min-width: 0; width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; background: white; color: #153044; }
-.comparison-buttons { display: flex; gap: 10px; margin-top: 18px; }
-.comparison > p { margin: 12px 0; line-height: 1.7; }
-.comparison-table { width: 100%; border-collapse: collapse; margin: 18px 0; font-variant-numeric: tabular-nums; }
-.comparison-table caption { text-align: left; font-weight: 700; margin-bottom: 10px; }
-.comparison-table th, .comparison-table td { text-align: right; padding: 10px 5px; border-bottom: 1px solid #d5dedf; }
-.comparison-table th:first-child { text-align: left; }
-.comparison-table thead { background: #edf5f2; }
+.comparison-controls {
+  display: grid;
+  gap: 14px;
+  border: 1px solid #d5dedf;
+  border-radius: 10px;
+  padding: 16px;
+}
+.comparison-controls label {
+  display: grid;
+  gap: 6px;
+}
+.comparison-controls input,
+.comparison-controls select {
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  background: white;
+  color: #153044;
+}
+.comparison-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.comparison > p {
+  margin: 12px 0;
+  line-height: 1.7;
+}
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-table caption {
+  text-align: left;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.comparison-table th,
+.comparison-table td {
+  text-align: right;
+  padding: 10px 5px;
+  border-bottom: 1px solid #d5dedf;
+}
+.comparison-table th:first-child {
+  text-align: left;
+}
+.comparison-table thead {
+  background: #edf5f2;
+}
+.coach {
+  background: #e6f6ee;
+  color: #074f3b;
+  border-left: 4px solid #108362;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  font-size: 0.92rem;
+}
+.coach p {
+  margin: 4px 0;
+}
+.river .matching,
+.meld .matching,
+.dora .matching,
+.opponent-hand .matching {
+  outline: 3px solid #ffcb34;
+  opacity: 1;
+  z-index: 2;
+}
+[data-side="left"] .discard-actions,
+[data-side="left"] .special-actions {
+  justify-content: flex-start;
+}
+[data-side="left"] .discard-actions .primary {
+  order: -1;
+}
+[data-side="right"] .special-actions {
+  justify-content: flex-end;
+}
+.app-header,
+.app-header nav,
+.filters {
+  flex-wrap: wrap;
+}
+.filters,
+.trend {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+.trend {
+  height: 106px;
+  align-items: flex-end;
+  gap: 3px;
+  border-bottom: 1px solid var(--border);
+}
+.trend span {
+  flex: 1;
+  max-width: 36px;
+  background: var(--green);
+  color: white;
+  font-size: 0.8rem;
+  border-radius: 4px 4px 0 0;
+  text-align: center;
+}
+.records table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 0.86rem;
+}
+.records td,
+.records th {
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  padding: 7px 3px;
+  overflow-wrap: anywhere;
+}
+:root[data-font="large"] {
+  font-size: 18px;
+}
+:root[data-font="small"] {
+  font-size: 14px;
+}
+[data-size="large"] .your-hand {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+}
+[data-size="large"] .your-hand .tile {
+  max-width: 82px;
+}
+[data-size="small"] .your-hand .tile {
+  max-width: 38px;
+  justify-self: center;
+}
+@media (max-width: 540px) {
+  [data-size="large"] .your-hand {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .hand-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--surface);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  }
+}
+.your-hand .tile.selected {
+  transform: translateY(-6px) scale(1.14);
+  z-index: 3;
+}
+:root[data-theme="dark"] {
+  background: #101920;
+  color: #e6edf3;
+  --border: #42535b;
+  --muted: #bfced4;
+  --surface: #1a2833;
+  --green: #44b98c;
+  --deep: #9de1c5;
+  color-scheme: dark;
+}
+[data-theme="dark"]
+  :is(
+    .modal,
+    .modal > header,
+    .learning,
+    .hand-panel,
+    .hand-actions,
+    .discard-hints,
+    .button:not(.primary),
+    .level-button,
+    .result-panel,
+    select,
+    textarea,
+    .discard-option,
+    .settings fieldset,
+    .review-list > div,
+    .guide-item,
+    .levels button,
+    .notice
+  ) {
+  background: var(--surface);
+  color: #edf6ff;
+  border-color: var(--border);
+}
+[data-theme="dark"]
+  :is(
+    .hand-actions p,
+    .header-button,
+    .text-button,
+    .brand p,
+    .settings label,
+    .muted,
+    .app-footer,
+    .hand-title small,
+    .icon-button,
+    .discard-option small,
+    .modal h2,
+    .modal h3,
+    .discard-hints h2,
+    .discard-hints h3
+  ) {
+  color: #bddcd8;
+}
+[data-theme="dark"]
+  :is(
+    .coach,
+    .discard-option[aria-pressed="true"],
+    .levels .chosen,
+    .call-explanation
+  ) {
+  background: #154c42;
+  color: #edfff5;
+}
+[data-theme="dark"] .primary {
+  color: #162333;
+  background: #ffda58;
+}
+.analysis {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 10px;
+  font-size: 0.9rem;
+}
+.analysis summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 8px 0;
+}
+.analysis progress {
+  width: 100%;
+  accent-color: #21946f;
+}
+[data-theme="dark"] .table-shell {
+  background: #07513f;
+}
+[data-theme="dark"]
+  :is(
+    .learning-foot,
+    .app-footer a,
+    .discard-option .tile-count,
+    .coach .text-button
+  ) {
+  color: #a7e2d7;
+}
+.table-shell {
+  overflow: clip;
+}
+.hand-panel {
+  overflow: visible;
+}
+[data-theme="dark"] .header-button:hover {
+  background: #26413d;
+}
+.trend.rates {
+  gap: 2px;
+}
+.rates .pair {
+  display: flex;
+  align-items: end;
+  flex: 1;
+  height: 100%;
+  max-width: 40px;
+  gap: 1px;
+}
+.rates .pair i {
+  width: 50%;
+  background: #238568;
+}
+.rates .pair i + i {
+  background: #cd643c;
+}
+.analysis .filters {
+  align-items: end;
+}
+[data-theme="dark"] .analysis input,
+[data-theme="dark"] .filters select {
+  background: #2c4350;
+  color: #f7fcff;
+}
+@media (max-width: 820px) and (min-width: 541px) {
+  .hand-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--surface);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  }
+}
+.analysis input {
+  display: block;
+  width: 9em;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.analysis input[aria-invalid="true"] {
+  border-color: #df7242;
+}
+.coach .safe {
+  color: #07563c;
+}
+.coach .caution {
+  color: #794507;
+}
+.coach .unknown {
+  color: #972a27;
+}
+[data-theme="dark"] .coach .safe {
+  color: #a0ffda;
+}
+[data-theme="dark"] .coach .caution {
+  color: #ffdc89;
+}
+[data-theme="dark"] .coach .unknown {
+  color: #ffc1b6;
+}
+[data-theme="dark"] .guide-list h3 small,
+[data-theme="dark"] .comparison-table caption,
+[data-theme="dark"] .yaku-paths summary,
+[data-theme="dark"] .discard-detail p {
+  color: #bedcd5;
+}
+[data-theme="dark"] .comparison-table thead,
+[data-theme="dark"] .comparison-controls input,
+[data-theme="dark"] .comparison-controls select {
+  color: #f7fcff;
+  background: #2c4350;
+}
+[data-theme="dark"] .button:not(.primary):hover {
+  color: #eff;
+  background: #2a423e;
+}
+@media (min-width: 1121px), (min-width: 541px) and (max-width: 820px) {
+  [data-side="left"] .hand-actions {
+    flex-direction: row-reverse;
+  }
+}
+@media (max-width: 820px) {
+  .hand-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .hand-actions:has(.discard-actions) {
+    order: 1;
+  }
+  .hand-actions:not(:has(.discard-actions)) {
+    position: static;
+  }
+  .hand-panel button,
+  .hand-panel summary,
+  .hand-panel select,
+  .hand-panel input {
+    scroll-margin-bottom: 9rem;
+  }
+}
+@media (max-width: 540px) {
+  [data-side="left"] .hand-actions {
+    flex-direction: column;
+  }
+  .discard-actions .button:only-child {
+    grid-column: 1/-1;
+  }
+  .discard-actions .button {
+    min-width: 0;
+  }
+  .settings fieldset,
+  .comparison-controls {
+    min-width: 0;
+  }
+  .settings select {
+    max-width: 100%;
+  }
+}

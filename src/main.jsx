@@ -29,3 +29,12 @@ createRoot(document.getElementById("root")).render(
     <App />
   </ErrorBoundary>,
 );
+if (
+  import.meta.env.PROD &&
+  location.protocol !== "file:" &&
+  !globalThis.__MAHJONG_ASSETS &&
+  "serviceWorker" in navigator
+)
+  navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .catch(() => console.warn("オフライン保存を利用できません。"));

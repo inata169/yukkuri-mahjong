@@ -1,11 +1,12 @@
+import { byScore } from "./tiles.js";
 import M from "@kobalab/majiang-core";
 import { handTiles, parseTiles, normalize, tileName, WINDS } from "./tiles.js";
 
 // This module receives only the player's public Board, never the server/table wall.
-export function visibleCounts(player) {
+export function visibleCounts(player, exact = false) {
   const counts = {};
   const add = (p) => {
-    const q = normalize(p);
+    const q = exact ? p.slice(0, 2) : normalize(p);
     if (q && q !== "_") counts[q] = (counts[q] || 0) + 1;
   };
   handTiles(player.shoupai).forEach(add);
@@ -15,6 +16,17 @@ export function visibleCounts(player) {
     for (const m of h._fulou) parseTiles(m).forEach(add);
   player.shan.baopai.forEach(add);
   return counts;
+}
+export function isSafe(player, seat, p) {
+  return !!(
+    player.model.he[seat].find(p) ||
+    player.riichiInfo?.[seat]?.passed.includes(normalize(p))
+  );
+}
+export function fixedOutside(hand) {
+  return hand._fulou
+    .flatMap(parseTiles)
+    .some((p) => p[0] === "z" || /[19]/.test(p[1]));
 }
 export function yakuPaths(hand, wind, round) {
   const tiles = [...handTiles(hand), ...hand._fulou.flatMap(parseTiles)];
@@ -27,7 +39,7 @@ export function yakuPaths(hand, wind, round) {
       value: 1,
     });
   const ends = n.filter((p) => p[0] === "z" || /[19]/.test(p[1])).length;
-  if (ends <= 3)
+  if (ends <= 3 && !fixedOutside(hand))
     paths.push({
       name: "タンヤオ",
       text: ends
@@ -48,7 +60,7 @@ export function yakuPaths(hand, wind, round) {
         value: count === 2 ? 2 : 5,
       });
   }
-  if (hand.menqian) {
+  if (!hand._fulou.length) {
     const counts = n.reduce((a, p) => ((a[p] = (a[p] || 0) + 1), a), {});
     if (Object.values(counts).filter((c) => c >= 2).length >= 4)
       paths.push({
@@ -91,7 +103,7 @@ export function candidates(player, level = 5) {
       }));
       const remaining = counts.reduce((a, x) => a + x.count, 0);
       const safe =
-        threats.length > 0 && threats.every((i) => player.model.he[i].find(p));
+        threats.length > 0 && threats.every((i) => isSafe(player, i, p));
       let risk = 0;
       if (threats.length && !safe) {
         risk =
@@ -110,10 +122,12 @@ export function candidates(player, level = 5) {
         remaining,
         safe,
         threats: threats.length,
-        score,
+        value,
+        defense,
+        score: Math.round(score * 1e6) / 1e6,
       };
     })
-    .sort((a, b) => b.score - a.score || a.p.localeCompare(b.p));
+    .sort(byScore);
 }
 export function advice(player, legalDiscards) {
   const ranked = candidates(player).filter(({ p }) => legalDiscards.has(p));

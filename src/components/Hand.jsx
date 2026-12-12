@@ -1,3 +1,5 @@
+import { speak } from "../game/speech.js";
+import { callChoices } from "../game/teacher.js";
 import { Lightbulb } from "lucide-react";
 import Tile from "./Tile.jsx";
 import DiscardHints from "./DiscardHints.jsx";
@@ -14,6 +16,8 @@ export default function Hand({
   status,
   onTakeover,
   hint,
+  showCall,
+  toggleCall,
   onToggleHint,
 }) {
   const hand = session.me.shoupai,
@@ -30,10 +34,14 @@ export default function Hand({
   const special = actions.filter(
     (a) => !["discard", "riichi"].includes(a.kind),
   );
+  function select(value) {
+    setSelected(value);
+    if (session.settings.voice) speak(tileName(value.token));
+  }
   function selectHint(token) {
     if (selected?.token.slice(0, 2) === token.slice(0, 2)) return;
     const index = tiles.findIndex((tile) => tile.token === token);
-    if (index >= 0) setSelected({ index, token });
+    if (index >= 0) select({ index, token });
   }
   return (
     <section className="hand-panel" aria-label="あなたの手牌">
@@ -57,7 +65,11 @@ export default function Hand({
             <Tile
               p={p}
               key={i}
-              onClick={() => setSelected({ index: i, token })}
+              onClick={() =>
+                selected?.index === i
+                  ? setSelected(null)
+                  : select({ index: i, token })
+              }
               disabled={!enabled}
               selected={selected?.index === i && enabled}
               className={tsumo ? "drawn-tile" : ""}
@@ -124,12 +136,29 @@ export default function Hand({
         </div>
       ) : null}
       {manual && special.some((a) => a.kind === "call") ? (
-        <p className="call-explanation">
-          鳴くとリーチはできなくなります。役を残せるか考えてから選びましょう。「見送る」も大切な選択です。
-        </p>
+        <div className="call-explanation">
+          {toggleCall && (
+            <button className="button" onClick={toggleCall}>
+              {showCall ? "比較を閉じる" : "鳴きと見送りを比較"}
+            </button>
+          )}
+          {showCall &&
+            callChoices(session.me, actions).map((x) => <p key={x}>{x}</p>)}
+          {showCall && (
+            <p>
+              最大枚数は形が進む牌です。役やフリテンであがれない場合があります。
+            </p>
+          )}
+        </div>
       ) : null}
       {hint ? (
-        <DiscardHints hint={hint} selected={selected?.token} onSelect={selectHint} />
+        <DiscardHints
+          voice={session.settings.voice}
+          player={session.me}
+          hint={hint}
+          selected={selected?.token}
+          onSelect={selectHint}
+        />
       ) : null}
     </section>
   );

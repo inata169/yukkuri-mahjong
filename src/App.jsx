@@ -18,19 +18,35 @@ import Learning from "./components/Learning.jsx";
 import Modal from "./components/Modal.jsx";
 import Settings from "./components/Settings.jsx";
 import Guide from "./components/Guide.jsx";
+import { Match } from "./components/Tile.jsx";
 import Tile from "./components/Tile.jsx";
+import Records from "./components/Records.jsx";
+import { archive, record } from "./game/records.js";
 import Comparison from "./components/Comparison.jsx";
 
 const SAVE_KEY = "yukkuri-mahjong-session-v1";
 function boot() {
+  let saved;
   try {
-    const saved = localStorage.getItem(SAVE_KEY);
+    saved = localStorage.getItem(SAVE_KEY);
     if (saved)
       return {
         session: Session.load(saved),
         notice: "保存した対局を再開しました。",
       };
   } catch {
+    if (saved) {
+      try {
+        localStorage.setItem(SAVE_KEY + "-recovery-" + Date.now(), saved);
+      } catch {
+        return {
+          session: new Session(),
+          blockSave: true,
+          notice:
+            "保存済みの対局を保護するため、自動保存を停止しました。対局の書き出しをご利用ください。",
+        };
+      }
+    }
     return {
       session: new Session(),
       notice: "保存データを読み込めなかったため、新しい対局を開始しました。",
@@ -58,9 +74,16 @@ export default function App() {
     importRef = useRef(null);
   const actions = useMemo(() => session.actions(), [session, revision]);
   const discardTiles = useMemo(
-    () => new Set(actions.filter((a) => a.kind === "discard").map((a) => a.tile)),
+    () =>
+      new Set(actions.filter((a) => a.kind === "discard").map((a) => a.tile)),
     [actions],
   );
+  useEffect(() => {
+    document.documentElement.dataset.theme = session.settings.dark
+      ? "dark"
+      : "light";
+    document.documentElement.dataset.font = session.settings.font;
+  }, [session, revision]);
   const hintMode = session.settings.hints;
   const canCompare =
     mode === "manual" &&
@@ -92,12 +115,27 @@ export default function App() {
   function updateSettings(change) {
     if (change.hints) setHintOpen(false);
     session.updateSettings(change);
-    if (change.reveal || change.wall) session.assisted = true;
+    if (change.voice === false) window.speechSynthesis?.cancel();
     setRevision((n) => n + 1);
   }
   useEffect(() => {
     try {
-      localStorage.setItem(SAVE_KEY, session.save());
+      if (
+        info ||
+        (actions.some((a) => a.kind === "call") &&
+          (hintMode === "always" || hintOpen))
+      ) {
+        session.hintSeen = true;
+        session.assisted = true;
+      }
+      if (!ref.current.blockSave)
+        localStorage.setItem(SAVE_KEY, session.save());
+      if (session.finished)
+        try {
+          archive(localStorage, record(session));
+        } catch {
+          setNotice("対局成績を保存できませんでした。");
+        }
       saveError.current = false;
     } catch {
       if (!saveError.current) {
@@ -107,7 +145,7 @@ export default function App() {
         saveError.current = true;
       }
     }
-  }, [session, revision]);
+  }, [session, revision, info, hintOpen]);
   useEffect(() => {
     if (modal || paused || session.finished || document.hidden) return;
     if (mode === "manual" && (actions.length || session.roundEnd)) return;
@@ -127,6 +165,7 @@ export default function App() {
   function newGame() {
     ref.current.session = new Session({ ...session.settings, length }, preset);
     setMode("manual");
+    setPreset("normal");
     setPaused(false);
     setModal(null);
     setNotice(
@@ -161,7 +200,10 @@ export default function App() {
       await Promise.race([
         navigator.clipboard.writeText(session.prompt()),
         new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error("Clipboard timeout")), 3000);
+          timer = setTimeout(
+            () => reject(new Error("Clipboard timeout")),
+            3000,
+          );
         }),
       ]);
       setCopied(true);
@@ -189,6 +231,7 @@ export default function App() {
       const loaded = Session.load(await file.text());
       ref.current.session = loaded;
       setLength(loaded.settings.length);
+      setPreset("normal");
       setMode("manual");
       setPaused(true);
       setModal(null);
@@ -203,35 +246,50 @@ export default function App() {
     m = g.model,
     end = g._event;
   const title =
-    modal?.type === "settings"
-      ? "練習設定"
-      : modal?.type === "comparison"
-        ? "CPUの自動対戦・比較"
-      : modal?.type === "guide"
-        ? "役の手引き"
-        : modal?.type === "prompt"
-          ? "AIに相談する文章"
-          : modal?.type === "why"
-            ? "あがるための条件"
-            : modal?.type === "player"
-              ? `${m.player[m.player_id[modal.seat]]}の牌`
-              : modal?.type === "wall"
-                ? "山の残り牌"
-                : modal?.type === "review"
-                  ? "この局の振り返り"
-                  : "";
+    modal?.type === "records"
+      ? "対局成績"
+      : modal?.type === "settings"
+        ? "練習設定"
+        : modal?.type === "comparison"
+          ? "CPUの自動対戦・比較"
+          : modal?.type === "guide"
+            ? "役の手引き"
+            : modal?.type === "prompt"
+              ? "AIに相談する文章"
+              : modal?.type === "why"
+                ? "あがるための条件"
+                : modal?.type === "player"
+                  ? `${m.player[m.player_id[modal.seat]]}の牌`
+                  : modal?.type === "wall"
+                    ? "山の残り牌"
+                    : modal?.type === "review"
+                      ? "この局の振り返り"
+                      : "";
   return (
-    <div className="app">
+    <div
+      className="app"
+      data-size={session.settings.size}
+      data-side={session.settings.side}
+    >
       <header className="app-header">
         <div className="brand">
           <span className="brand-tile">發</span>
           <div>
             <h1>ゆっくり麻雀</h1>
-            <p>一手ずつ、分かる練習。</p>
+            <p>一手ずつ、分かる練習。 v{__VERSION__}</p>
           </div>
         </div>
         <nav aria-label="メニュー">
-          <button className="header-button" onClick={() => setModal({ type: "comparison" })}>
+          <button
+            className="header-button"
+            onClick={() => setModal({ type: "records" })}
+          >
+            成績
+          </button>
+          <button
+            className="header-button"
+            onClick={() => setModal({ type: "comparison" })}
+          >
             CPU比較
           </button>
           <button
@@ -260,35 +318,43 @@ export default function App() {
       ) : null}
       <main className="game-layout">
         <div className="play-area">
-          <div className="table-shell">
-            <Table
-              session={session}
-              onInspect={(seat) => setModal({ type: "player", seat })}
-            />
-            <Hand
-              session={session}
-              actions={actions}
-              selected={selected}
-              setSelected={setSelected}
-              onAction={step}
-              manual={mode === "manual"}
-              hint={info}
-              onToggleHint={
-                canCompare && hintMode === "ask"
-                  ? () => setHintOpen((open) => !open)
-                  : undefined
-              }
-              onTakeover={() => {
-                setMode("manual");
-                setPaused(false);
-              }}
-              status={
-                paused
-                  ? "一時停止中です。手動でも操作できます。"
-                  : session.status()
-              }
-            />
-          </div>
+          <Match.Provider value={selected?.token}>
+            <div className="table-shell">
+              <Table
+                session={session}
+                onInspect={(seat) => setModal({ type: "player", seat })}
+              />
+              <Hand
+                session={session}
+                actions={actions}
+                selected={selected}
+                setSelected={setSelected}
+                onAction={step}
+                manual={mode === "manual"}
+                hint={info}
+                showCall={
+                  hintMode === "always" || (hintMode === "ask" && hintOpen)
+                }
+                toggleCall={
+                  hintMode === "ask" ? () => setHintOpen(!hintOpen) : null
+                }
+                onToggleHint={
+                  canCompare && hintMode === "ask"
+                    ? () => setHintOpen((open) => !open)
+                    : undefined
+                }
+                onTakeover={() => {
+                  setMode("manual");
+                  setPaused(false);
+                }}
+                status={
+                  paused
+                    ? "一時停止中です。手動でも操作できます。"
+                    : session.status()
+                }
+              />
+            </div>
+          </Match.Provider>
           {session.roundEnd ? (
             <section className="result-panel" aria-live="polite">
               <h2>{session.status()}</h2>
@@ -328,6 +394,15 @@ export default function App() {
                   ))}
                 </div>
               ) : null}
+              {session.finished && session.highlights.length > 0 && (
+                <details className="coach">
+                  <summary>この対局の見直し候補（各局1手まで）</summary>
+                  {session.highlights.map((x, i) => (
+                    <p key={i}>{x}</p>
+                  ))}
+                  <small>守備や打点によっては選んだ手も有効です。</small>
+                </details>
+              )}
               {session.finished ? (
                 <p>
                   {m.player
@@ -405,11 +480,17 @@ export default function App() {
         <Learning
           session={session}
           onPrompt={() => {
+            session.assisted = true;
+            setRevision((n) => n + 1);
             setCopied(false);
             setCopyError(false);
             setModal({ type: "prompt" });
           }}
-          onWhy={() => setModal({ type: "why" })}
+          onWhy={() => {
+            session.assisted = true;
+            setRevision((n) => n + 1);
+            setModal({ type: "why" });
+          }}
           mode={mode}
           paused={paused}
           onMode={() => {
@@ -462,6 +543,7 @@ export default function App() {
       </footer>
       {modal ? (
         <Modal title={title} onClose={() => setModal(null)}>
+          {modal.type === "records" && <Records />}
           {modal.type === "comparison" ? <Comparison /> : null}
           {modal.type === "settings" ? (
             <Settings
@@ -502,9 +584,17 @@ export default function App() {
                 aria-label="AIへの相談文"
                 onFocus={(e) => e.target.select()}
               />
-              <button className="button primary full" onClick={copy} disabled={copying}>
+              <button
+                className="button primary full"
+                onClick={copy}
+                disabled={copying}
+              >
                 {copied ? <Check size={18} /> : <Copy size={18} />}{" "}
-                {copying ? "コピーしています…" : copied ? "コピーしました" : "相談文をコピー"}
+                {copying
+                  ? "コピーしています…"
+                  : copied
+                    ? "コピーしました"
+                    : "相談文をコピー"}
               </button>
               {copyError ? (
                 <p role="status">
@@ -539,6 +629,18 @@ export default function App() {
               </p>
               {session.reviews.length ? (
                 <div className="review-list">
+                  {session.reviews.map((r, i) =>
+                    r.delayed || (Number.isFinite(r.gap) && r.gap >= 4) ? (
+                      <p className="coach" key={i}>
+                        {i + 1}手目 · {tileName(r.pick)}の代わりに
+                        {tileName(r.best)}なら
+                        {r.delayed
+                          ? "テンパイに近づきます。"
+                          : "受け入れが最大" + r.gap + "枚増えます。"}{" "}
+                        守備や打点も考えて振り返りましょう。
+                      </p>
+                    ) : null,
+                  )}
                   {session.reviews.map((r, i) => (
                     <div key={i}>
                       <span>{i + 1}手目</span>

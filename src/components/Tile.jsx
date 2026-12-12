@@ -1,3 +1,6 @@
+import { createContext, useContext } from "react";
+import { normalize } from "../game/tiles.js";
+export const Match = createContext(null);
 import { tileFile, tileName } from "../game/tiles.js";
 export default function Tile({
   p,
@@ -8,8 +11,9 @@ export default function Tile({
   label,
   className = "",
 }) {
+  const match = normalize(useContext(Match)) === normalize(p);
   const props = {
-    className: `tile ${small ? "tile-small" : ""} ${selected ? "selected" : ""} ${className}`,
+    className: `tile ${match ? "matching" : ""} ${small ? "tile-small" : ""} ${selected ? "selected" : ""} ${className}`,
     title: tileName(p),
   };
   const src =
