@@ -1,5 +1,6 @@
+import Habits, { HabitQuiz } from "./Habits.jsx";
 import DealInHelp from "./DealInHelp.jsx";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Awards, MonthGraph, Backup } from "./Progress.jsx";
 import { historyStorage } from "../game/backup.js";
 import { readPractice } from "../game/practice.js";
@@ -31,31 +32,66 @@ function download(rows, format) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
-export default function Records() {
+export default function Records({ initialHabits = false }) {
+  const [showHabits, setShowHabits] = useState(initialHabits);
   const [mode, setMode] = useState("全対局"),
     [level, setLevel] = useState("全レベル");
-  const [, refresh] = useState(0);
-  let rows, records, practice;
-  try {
-    const storage = historyStorage(localStorage);
-    practice = readPractice(storage);
-    records = archive(storage);
-    rows = records.filter(
-      (r) =>
-        (mode === "全対局" || r.mode === mode) &&
-        (level === "全レベル" || String(r.level) === level),
+  const [refreshId, refresh] = useState(0);
+  const [quiz, setQuiz] = useState(null),
+    [choice, choose] = useState(null);
+  const result = useMemo(() => {
+    try {
+      const storage = historyStorage(localStorage);
+      const records = archive(storage);
+      const rows = records.filter(
+        (r) =>
+          (mode === "全対局" || r.mode === mode) &&
+          (level === "全レベル" || String(r.level) === level),
+      );
+      return { rows, records, practice: readPractice(storage) };
+    } catch {
+      return null;
+    }
+  }, [mode, level, refreshId]);
+  if (quiz)
+    return (
+      <HabitQuiz quiz={quiz} onChange={setQuiz} onBack={() => setQuiz(null)} />
     );
-  } catch {
-    return <p>この端末の成績を読み込めません。</p>;
-  }
+  if (!result) return <p>この端末の成績を読み込めません。</p>;
+  const { rows, records, practice } = result;
   const all = summary(rows),
     recent = summary(rows.slice(-20)),
     last = rows.slice(-20);
   return (
     <div className="records">
-      <DealInHelp/>
-      <Awards records={records} practice={practice} />
-      <Backup onChange={() => refresh((n) => n + 1)} />
+      <div className="study-tabs">
+        <button
+          className="button"
+          aria-pressed={showHabits}
+          onClick={() => setShowHabits(true)}
+        >
+          捨て牌のくせ
+        </button>
+        <button
+          className="button"
+          aria-pressed={!showHabits}
+          onClick={() => setShowHabits(false)}
+        >
+          成績・段位
+        </button>
+      </div>
+      {!showHabits && (
+        <>
+          <DealInHelp />
+          <Awards records={records} practice={practice} />
+        </>
+      )}
+      <Backup
+        onChange={() => {
+          choose(null);
+          refresh((n) => n + 1);
+        }}
+      />
       <div className="filters">
         {[
           ["対局区分", mode, setMode, ["全対局", "通常", "練習"]],
@@ -65,7 +101,10 @@ export default function Records() {
             key={label}
             aria-label={label}
             value={val}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => {
+              choose(null);
+              set(e.target.value);
+            }}
           >
             {list.map((v) => (
               <option key={v} value={v}>
@@ -75,7 +114,18 @@ export default function Records() {
           </select>
         ))}
       </div>
-      {rows.length ? (
+      {showHabits ? (
+        <Habits
+          key={refreshId}
+          rows={rows}
+          choice={choice}
+          choose={choose}
+          onQuiz={(q) => {
+            choose(q.topic);
+            setQuiz(q);
+          }}
+        />
+      ) : rows.length ? (
         <>
           <MonthGraph rows={rows} mode={mode} level={level} />
           <h3>順位の推移 · 直近{last.length}対局</h3>

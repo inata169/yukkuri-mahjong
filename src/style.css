@@ -2449,3 +2449,108 @@ select {
 .risk-cost {display:grid; grid-template-columns:minmax(0,1fr) auto;gap:6px;font-size:.84rem;}
 .risk-cost dd {margin:0;text-align:right;font-weight:700;}
 .sound-settings input {flex-shrink:0;}
+
+/* Personal review in the results dialog */
+.habits {
+  scroll-margin-top: 90px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+  font-size: .92rem;
+  gap: 10px;
+}
+.habits h3, .habit-tiles, .habit-tiles > span {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.habit-card {
+  display:grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 6px;
+  padding: 14px;
+  background:var(--surface);
+  border-radius:12px;
+  border:1px solid var(--border);
+}
+.habit-tag {
+  background:#ffe499;
+  color:#684007;
+  font-weight:bold;
+  padding:2px 8px;
+  border-radius:6px;
+  justify-self:start;
+}
+.habit-card h4 {
+  margin:0;
+  font-size:1.1rem;
+  line-height:1.4;
+}
+.habit-number {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:2px 12px;
+}
+.habit-number b {
+  font-size:1.35rem;
+  font-variant-numeric:tabular-nums;
+}
+.habit-tiles {
+  flex-wrap:wrap;
+  gap:8px 16px;
+  margin:4px 0;
+}
+.habit-tiles > span {
+  font-size:.81rem;
+  line-height:1.45;
+}
+.habit-tiles .tile-small {
+  width:30px;
+  height:41px;
+}
+.habit-period {
+  display:flex;
+  gap:6px 14px;
+  flex-wrap:wrap;
+  border-top:1px solid var(--border);
+  margin-top:3px;
+  padding-top:8px;
+  font-size:.83rem;
+}
+.habit-period span {
+  flex:1 1 95px;
+}
+.habit-period b {
+  display:block;
+  font-variant-numeric:tabular-nums;
+}
+.habit-menu {
+  display:grid;
+  gap:5px;
+  grid-template-columns:minmax(0,1fr);
+}
+.habit-menu button {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  text-align:left;
+  min-height:46px;
+  font-size:.86rem;
+  gap:8px;
+  padding:8px 10px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+}
+.habit-menu button[aria-pressed="true"] {
+  color:#fff;
+  background:#09674c;
+  border-color:#09674c;
+}
+.habit-menu b {
+  flex-shrink:0;
+  font-variant-numeric:tabular-nums;
+}
+.habits details p + p { margin-top:8px }
+.habit-tip {font-size:.92rem}
+.habit-quiz h3:focus {outline:none}

@@ -16,6 +16,7 @@ export default function Hand({
   status,
   onTakeover,
   hint,
+  historyVersion,
   showCall,
   toggleCall,
   onToggleHint,
@@ -153,6 +154,7 @@ export default function Hand({
       ) : null}
       {hint ? (
         <DiscardHints
+          historyVersion={historyVersion}
           voice={session.settings.voice}
           player={session.me}
           hint={hint}

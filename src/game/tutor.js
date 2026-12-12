@@ -1,3 +1,10 @@
+import {
+  blankHabits,
+  checkCut,
+  countCut,
+  mergeHabits,
+  validHabits,
+} from "./habits.js";
 import { uniqueCuts } from "./picks.js";
 import { cutLabel, WINDS } from "./tiles.js";
 
@@ -13,7 +20,7 @@ export const topics = [
   ["リーチ", "宣言できる牌を切り、リーチの有無が自動打牌と異なる"],
 ];
 function blank() {
-  return { cards: [], stats: topics.map(() => [0, 0]) };
+  return { habits: blankHabits(), cards: [], stats: topics.map(() => [0, 0]) };
 }
 export function newTutor() {
   return { past: blank(), round: blank() };
@@ -33,6 +40,7 @@ function top(cards) {
 }
 export function combine(a, b) {
   return {
+    habits: mergeHabits(a.habits, b.habits),
     cards: top([...a.cards, ...b.cards]),
     stats: a.stats.map(([n, total], i) => [
       n + b.stats[i][0],
@@ -70,6 +78,8 @@ export function observe(tutor, player, legal, action, auto, ranked, snapshot) {
     best = cuts[0],
     pick = ranked.find((c) => c.p === action.tile);
   if (!pick || cuts.length < 2) return tutor;
+  const checks = checkCut(player, ranked, pick.p);
+  round.habits = countCut(round.habits, checks, pick.p);
   const declared = action.kind === "riichi";
   const canDeclare = legal.some(
     (a) => a.kind === "riichi" && a.tile === pick.p,
@@ -88,6 +98,12 @@ export function observe(tutor, player, legal, action, auto, ranked, snapshot) {
   if (safe && !pick.safe) {
     reason = "リーチに対し、通る牌を残して押した場面です。";
     priority = 90;
+  } else if (checks[4]?.hit) {
+    reason = "普通の5と赤5のどちらを残すか考えましょう。";
+    priority = 88;
+  } else if (checks[1]?.hit) {
+    reason = "あと1枚であがりの形を作れます。";
+    priority = 85;
   } else if (delayed) {
     reason = "テンパイまでの段階を減らせる候補があります。";
     priority = 80;
@@ -119,6 +135,7 @@ export function observe(tutor, player, legal, action, auto, ranked, snapshot) {
 }
 function checkGroup(group, checkCard) {
   if (
+    !validHabits(group?.habits) ||
     !Array.isArray(group?.stats) ||
     group.stats.length !== topics.length ||
     !group.stats.every(
