@@ -1,3 +1,4 @@
+import { uniqueCuts } from "./picks.js";
 import { shuffle, pcg32 } from "./random.js";
 import { fullSet, normalize } from "./tiles.js";
 import M from "@kobalab/majiang-core";
@@ -637,6 +638,13 @@ export class Session {
               (typeof r.round === "string" && r.round.length <= 50)) &&
             typeof r.pick === "string" &&
             M.Shoupai.valid_pai(r.pick) &&
+            (r.top == null ||
+              (Array.isArray(r.top) &&
+                r.top.length > 0 &&
+                r.top.length <= 14 &&
+                r.top.every(
+                  (t) => typeof t === "string" && M.Shoupai.valid_pai(t),
+                ))) &&
             typeof r.best === "string" &&
             M.Shoupai.valid_pai(r.best) &&
             Number.isFinite(r.shanten),
@@ -797,6 +805,9 @@ export class Session {
           round: `${WINDS[g.model.zhuangfeng]}${g.model.jushu + 1}局 ${g.model.changbang}本場`,
           pick,
           best: best?.p,
+          top: uniqueCuts(ranked)
+            .filter((c) => c.score === best.score)
+            .map((c) => c.p),
           remaining: best?.remaining,
           gap:
             chosen &&
@@ -836,7 +847,7 @@ export class Session {
             "手目 " +
             tileName(mark.pick) +
             " → " +
-            tileName(mark.best) +
+            (mark.top ?? [mark.best]).map(tileName).join("・") +
             (mark.delayed
               ? " でテンパイに近づく"
               : " で受け入れ最大＋" + mark.gap + "枚"),

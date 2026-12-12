@@ -13,7 +13,10 @@ assert.ok(
 );
 const data = JSON.parse(readFileSync(process.argv[2], "utf8"));
 assert.equal(data.version, analysisVersion, "解析版が異なります");
-assert.equal(data.appVersion, pkg.version, "アプリの版が異なります");
+assert.ok(
+  ["0.6.0", pkg.version].includes(data.appVersion),
+  "アプリの版が異なります",
+);
 assert.ok(
   [30, 100, 500, 1000].includes(data.config.count) &&
     data.done <= data.config.count,

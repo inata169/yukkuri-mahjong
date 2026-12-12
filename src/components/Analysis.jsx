@@ -82,7 +82,8 @@ export default function Analysis({ player, options }) {
     >
       <summary>じっくり解析</summary>
       <p>
-        同じ仮想の山と配牌で上の候補を比較します。初手はリーチせずに切り、以後は自分もCPUに任せます。
+        {options.map((c) => tileName(c.p)).join("・")}
+        を同じ仮想の山と配牌で比較します。初手はリーチせずに切り、以後は自分もCPUに任せます。
       </p>
       <div className="filters">
         <label>

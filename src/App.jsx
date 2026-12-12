@@ -633,7 +633,10 @@ export default function App() {
                     r.delayed || (Number.isFinite(r.gap) && r.gap >= 4) ? (
                       <p className="coach" key={i}>
                         {i + 1}手目 · {tileName(r.pick)}の代わりに
-                        {tileName(r.best)}なら
+                        {r.top?.length > 1
+                          ? "同点候補の一例として" + tileName(r.best)
+                          : tileName(r.best)}
+                        なら
                         {r.delayed
                           ? "テンパイに近づきます。"
                           : "受け入れが最大" + r.gap + "枚増えます。"}{" "}
@@ -646,7 +649,13 @@ export default function App() {
                       <span>{i + 1}手目</span>
                       <Tile p={r.pick} small />
                       <span>候補</span>
-                      <Tile p={r.best} small />
+                      {r.top?.length > 1 ? (
+                        <span className="review-equal">
+                          {r.top.map(tileName).join("・")}（同点）
+                        </span>
+                      ) : (
+                        <Tile p={r.best} small />
+                      )}
                       <small>テンパイまで{Math.max(0, r.shanten)}段階</small>
                     </div>
                   ))}

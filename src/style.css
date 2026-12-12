@@ -1893,3 +1893,37 @@ select {
     max-width: 100%;
   }
 }
+.compare-picker {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.compare-picker summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 700;
+}
+.pick-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-block: 10px;
+}
+.pick-list .button {
+  padding: 8px;
+  min-height: 44px;
+}
+.pick-list .button[aria-pressed="true"] {
+  color: white;
+  background: #09634f;
+  border-color: #09634f;
+  opacity: 1;
+}
+[data-theme="dark"] .pick-list .button[aria-pressed="true"] {
+  background: #a3efda;
+  color: #113833;
+}
+.review-equal {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
