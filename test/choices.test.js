@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   uniqueCuts,
+  compareRatings,
+  togglePick,
   comparisonCuts,
   suggestedCuts,
 } from "../src/game/picks.js";
@@ -40,4 +42,43 @@ test("review retains all tied recommendations on save and reload", () => {
     .filter((c) => c.score === ranked[0].score)
     .map((c) => c.p);
   assert.deepEqual(Session.load(s.save()).reviews[0].top, top);
+});
+
+test("adding a fourth cut preserves a locked draw, removing one preserves order and baseline", () => {
+  const cuts = ["m0", "m5", "p3", "z1"].map((p) => ({ p }));
+  const initial = comparisonCuts(cuts, "p3_");
+  const swapped = togglePick(initial, "p3_", "z1");
+  assert.deepEqual(swapped, ["m0", "p3", "z1"]);
+  const next = comparisonCuts(cuts, "p3_", swapped);
+  assert.deepEqual(
+    next.map((c) => c.p),
+    ["m0", "p3_", "z1"],
+  );
+  assert.deepEqual(togglePick(next, "p3_", "p3"), swapped);
+  assert.deepEqual(togglePick(next, "p3_", "m0"), ["p3", "z1"]);
+  assert.deepEqual(togglePick([cuts[1]], null, "m5"), ["m5"]);
+  assert.deepEqual(togglePick(initial, null, "z1"), ["m0", "m5", "z1"]);
+});
+test("quick comparison uses all legal kinds for ties and danger, with no safety claim when unthreatened", () => {
+  const cuts = ["m0", "m5", "p3", "z1"].map((p, i) => ({
+    p,
+    score: [10, 10, 5, 1][i],
+  }));
+  const pair = comparisonCuts(cuts, "m5_", ["p3", "m5"]);
+  assert.deepEqual(compareRatings(cuts, pair, null), [
+    { rank: 3, danger: "—" },
+    { rank: 1, danger: "—" },
+  ]);
+  assert.deepEqual(compareRatings(cuts, pair, [1, 0, 0.45, 0.75]), [
+    { rank: 3, danger: "中間" },
+    { rank: 1, danger: "通る" },
+  ]);
+  assert.deepEqual(
+    compareRatings(cuts, cuts, [1, 0, 0.45, 0.75]).map((r) => r.danger),
+    ["高め", "通る", "中間", "中間"],
+  );
+  assert.deepEqual(
+    compareRatings(cuts, pair, [1, 1, 1, 1]).map((r) => r.danger),
+    ["同じ", "同じ"],
+  );
 });
