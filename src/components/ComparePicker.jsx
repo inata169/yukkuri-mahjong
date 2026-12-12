@@ -11,10 +11,7 @@ export default function ComparePicker({ player, cuts, selected }) {
     if (list.includes(key)) list = list.filter((x) => x !== key);
     else {
       if (list.length === 3)
-        list.splice(
-          list.findLastIndex((x) => x !== selected?.slice(0, 2)),
-          1,
-        );
+        list.splice(list[2] === selected?.slice(0, 2) ? 1 : 2, 1);
       list.push(key);
     }
     setPicks(list);
@@ -56,6 +53,12 @@ export default function ComparePicker({ player, cuts, selected }) {
         <Analysis
           key={options.map((c) => c.p).join(",")}
           options={options}
+          cuts={cuts.map((c) =>
+            selected && kind(c.p) === kind(selected)
+              ? { ...c, p: selected }
+              : c,
+          )}
+          selected={selected}
           player={player}
         />
       ) : (

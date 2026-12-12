@@ -1927,3 +1927,97 @@ select {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.experiment {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.experiment legend {
+  font-weight: 700;
+  margin: 4px 0 8px;
+}
+.experiment label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 600;
+}
+.experiment select,
+.experiment input {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  padding: 6px;
+  max-width: 100%;
+}
+.experiment .filters {
+  margin: 0;
+}
+.experiment .filters label {
+  flex: 1 1 6em;
+}
+.experiment p,
+.analysis .coach p {
+  margin: 4px 0;
+}
+[data-theme="dark"] .experiment select {
+  background: #2c4350;
+  color: #f7fcff;
+}
+.convergence {
+  background: #f1f7f4;
+  border-radius: 12px;
+  padding: 12px 8px;
+  margin: 12px 0;
+}
+.convergence figcaption {
+  font-weight: 700;
+}
+.convergence svg {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  max-height: 240px;
+}
+.convergence svg text {
+  font-size: 11px;
+  fill: currentColor;
+}
+.convergence div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.9em;
+  font-weight: 700;
+}
+.convergence .line0 {
+  color: #006644;
+}
+.convergence .line1 {
+  color: #1f50ae;
+}
+.convergence .line2 {
+  color: #a83c0d;
+}
+[data-theme="dark"] .convergence {
+  background: #172630;
+}
+[data-theme="dark"] .convergence .line0 {
+  color: #5af0b4;
+}
+[data-theme="dark"] .convergence .line1 {
+  color: #91c8ff;
+}
+[data-theme="dark"] .convergence .line2 {
+  color: #ffbc87;
+}
+.run-buttons .button {
+  flex: 1 1 auto;
+}

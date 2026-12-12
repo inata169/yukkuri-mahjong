@@ -6,6 +6,7 @@ import { candidates, yakuPaths, makePrompt } from "./advice.js";
 import { tileName, meldName, WINDS, parseTiles } from "./tiles.js";
 import {
   CPU_TYPES,
+  danger,
   STYLES,
   plan,
   improvedCandidates,
@@ -93,13 +94,23 @@ class TrainingPlayer extends M.Player {
     super.gang(msg);
   }
   chooseDiscard() {
+    // Alternative policies are only assigned to seat 0 by the synthetic game.
+    if (this.policy === "fold") {
+      const safest = candidates(this, 4)
+        .map((c) => ({ ...c, risk: danger(this, c.p) }))
+        .sort((a, b) => a.risk - b.risk)[0];
+      return { dapai: safest.p };
+    }
     const a =
-        this.cpu === "improved"
-          ? improvedCandidates(this, this.level)
-          : candidates(this, this.level),
+        this.policy === "push"
+          ? candidates(this, 4)
+          : this.cpu === "improved"
+            ? improvedCandidates(this, this.level)
+            : candidates(this, this.level),
       n = hash(this.shoupai.toString() + this.he._pai.join(""));
     const c = this.level === 1 ? (n % 3 === 0 ? a[n % a.length] : a[0]) : a[0];
     const riichi =
+      this.policy !== "dama" &&
       this.level >= 2 &&
       !(this.cpu === "improved" && plan(this).risk > 1.4 && c.risk > 0) &&
       this.allow_lizhi(this.shoupai, c.p) &&
@@ -127,6 +138,7 @@ class TrainingPlayer extends M.Player {
     if (this.canWin(null, kan)) return this._callback({ hule: "-" });
     // Conservative CPU: kan only with unchanged shape distance and no opponent riichi.
     if (
+      this.policy !== "fold" &&
       this.level >= 4 &&
       !this.model.shoupai.some((s, i) => i !== this._menfeng && s.lizhi)
     ) {
@@ -141,7 +153,8 @@ class TrainingPlayer extends M.Player {
   action_dapai(data) {
     if (data.l === this._menfeng) return this._callback();
     if (this.canWin(data)) return this._callback({ hule: "-" });
-    if (this.level < 3 || this.shoupai.lizhi) return this._callback();
+    if (this.policy === "fold" || this.level < 3 || this.shoupai.lizhi)
+      return this._callback();
     if (this.cpu === "improved") {
       const tile =
         data.p.slice(0, 2) + "_+=-"[(4 + data.l - this._menfeng) % 4];

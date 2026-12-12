@@ -12,7 +12,7 @@ function range(mean, half) {
     ? "推定保留"
     : number(mean - half) + "〜" + number(mean + half) + "点";
 }
-function download(data) {
+function download({ checkpoint, ...data }) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify({ ...data, appVersion: __VERSION__ }, null, 2)], {
@@ -23,14 +23,43 @@ function download(data) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
-export default function Analysis({ player, options }) {
+import { labels } from "../game/experiment.js";
+import { danger, threats } from "../game/strategy.js";
+import Convergence from "./Convergence.jsx";
+
+const sizes = [30, 100, 500, 1000];
+const se = (x) => (x == null ? "保留" : number(x) + "点");
+export default function Analysis({ player, options, cuts, selected }) {
   const worker = useRef(null);
   const [seed, setSeed] = useState("42"),
     [count, setCount] = useState(30),
+    [mode, setMode] = useState("discard"),
+    [model, setModel] = useState("inferred"),
+    [target, setTarget] = useState(0),
     [status, setStatus] = useState(""),
     [data, setData] = useState(null);
   const running = status === "解析中",
     valid = /^\d+$/.test(seed) && validSeed(+seed);
+  const ready = cuts.filter(
+    (c) => c.shanten === 0 && player.allow_lizhi(player.shoupai, c.p),
+  );
+  const [declaration, setDeclaration] = useState(
+    ready.find((c) => c.p === selected)?.p ?? ready[0]?.p,
+  );
+  const [push, setPush] = useState(selected ?? options[0].p);
+  const [fold, setFold] = useState(
+    () =>
+      cuts.slice().sort((a, b) => danger(player, a.p) - danger(player, b.p))[0]
+        .p,
+  );
+  const choices =
+    mode === "discard"
+      ? options.map((c) => c.p)
+      : mode === "riichi"
+        ? [declaration, declaration]
+        : [push, fold];
+  const names = labels({ choices, mode });
+  const max = target ? 1000 : count;
   useEffect(
     () => () => {
       worker.current?.terminate();
@@ -38,41 +67,73 @@ export default function Analysis({ player, options }) {
     },
     [],
   );
-  function stop(message) {
+  function stop(text) {
     worker.current?.terminate();
     worker.current = null;
-    setStatus(message);
+    setStatus(text);
   }
   function reset() {
     setStatus("");
     setData(null);
   }
-  function start() {
+  function start(continuing = false, limit = max) {
     if (!valid || worker.current) return;
-    reset();
+    if (!continuing) reset();
+    if (!target) setCount(limit);
     setStatus("解析中");
     try {
       const w = (worker.current = new SimulationWorker());
-      w.onmessage = ({ data }) => {
-        if (w !== worker.current) return;
-        if (data.error) return stop(data.error);
-        setData(data);
-        if (data.done === count) stop("解析完了");
+      w.onmessage = ({ data: update }) => {
+        if (worker.current !== w) return;
+        if (update.error) return stop(update.error);
+        setData(update);
+        if (update.precision) stop("目標精度で停止");
+        else if (update.done === limit)
+          stop(target ? "上限到達・目標未達" : "解析完了");
       };
       w.onerror = () => {
-        if (w === worker.current)
-          stop("解析を実行できません。ブラウザの動作環境をご確認ください。");
+        if (worker.current === w)
+          stop("解析を実行できません。ブラウザをご確認ください。");
       };
       w.postMessage({
-        pos: position(player),
-        choices: options.map((x) => x.p),
-        seed: +seed,
-        count,
+        config: {
+          pos: position(player),
+          choices,
+          mode,
+          model,
+          seed: +seed,
+          count: limit,
+          target,
+        },
+        checkpoint: continuing ? data.checkpoint : undefined,
       });
     } catch {
       stop("この環境で解析を起動できません。");
     }
   }
+  function selectTile(title, list, value, set) {
+    return (
+      <label>
+        {title}
+        <select
+          aria-label={title}
+          value={value}
+          onChange={(e) => {
+            set(e.target.value);
+            reset();
+          }}
+        >
+          {list.map((c) => (
+            <option key={c.p} value={c.p}>
+              {tileName(c.p)}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  const done = data?.done ?? 0;
+  const nextLimit = sizes.find((n) => n > done);
   return (
     <details
       className="analysis"
@@ -81,108 +142,214 @@ export default function Analysis({ player, options }) {
       }}
     >
       <summary>じっくり解析</summary>
-      <p>
-        {options.map((c) => tileName(c.p)).join("・")}
-        を同じ仮想の山と配牌で比較します。初手はリーチせずに切り、以後は自分もCPUに任せます。
-      </p>
-      <div className="filters">
+      <fieldset disabled={running} className="experiment">
+        <legend>比較条件</legend>
         <label>
-          乱数シード
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={10}
-            value={seed}
-            aria-invalid={!valid}
-            disabled={running}
+          比べる内容
+          <select
+            aria-label="比べる内容"
+            value={mode}
             onChange={(e) => {
-              setSeed(e.target.value);
+              setMode(e.target.value);
               reset();
             }}
-          />
-        </label>
-        <button
-          className="button"
-          disabled={running}
-          onClick={() => {
-            setSeed(String(freshSeed()));
-            reset();
-          }}
-        >
-          別のシード
-        </button>
-      </div>
-      <small>
-        {valid
-          ? "同じ版・局面・シード・試行数で再現できます。別の標本を見るにはシードを変更します。"
-          : "0〜4294967295の半角整数を入力してください。"}
-      </small>
-      <div className="filters">
-        <select
-          aria-label="候補ごとの試行数"
-          value={count}
-          disabled={running}
-          onChange={(e) => {
-            setCount(+e.target.value);
-            reset();
-          }}
-        >
-          {[30, 100, 500, 1000].map((n) => (
-            <option key={n} value={n}>
-              各{n}回
+          >
+            <option value="discard">打牌ごとの収支</option>
+            <option value="riichi" disabled={!ready.length}>
+              リーチとダマテン
             </option>
-          ))}
-        </select>
+            <option value="defense">押す・降りる</option>
+          </select>
+        </label>
+        {mode === "discard" && (
+          <p>
+            {names.join(" ／ ")}
+            を同じ仮想の山と手牌で比べます。初手はリーチせず、以降はCPUが打ちます。
+            {!ready.length ? "リーチ比較は宣言できるときに選べます。" : ""}
+          </p>
+        )}
+        {mode === "riichi" && (
+          <>
+            {selectTile("共通の打牌", ready, declaration, setDeclaration)}
+            <p>
+              この局はリーチせずに進める場合と、今すぐ宣言する場合を比較します。供託の支払いと受け取りも含みます。
+            </p>
+          </>
+        )}
+        {mode === "defense" && (
+          <>
+            <div className="filters">
+              {selectTile("押す初手", cuts, push, setPush)}
+              {selectTile("降りる初手", cuts, fold, setFold)}
+            </div>
+            <p>
+              初手は指定した牌を切り、以後は「押す」で牌効率・打点を優先し、「降りる」で危険度の低い牌を選び、鳴き・カン・リーチを控えます。両方とも和了できるときはあがります。
+            </p>
+            {!threats(player).length && (
+              <small>
+                現在、リーチまたは3副露以上の相手はいません。警戒する相手が現れるまでは危険度が同じです。
+              </small>
+            )}
+          </>
+        )}
+        <label>
+          相手の手牌
+          <select
+            aria-label="相手の手牌"
+            value={model}
+            onChange={(e) => {
+              setModel(e.target.value);
+              reset();
+            }}
+          >
+            <option value="inferred">捨て牌・鳴き・巡目を考慮</option>
+            <option value="uniform">無作為に配分（従来）</option>
+          </select>
+        </label>
+        <div className="filters">
+          <label>
+            乱数シード
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={10}
+              value={seed}
+              aria-invalid={!valid}
+              onChange={(e) => {
+                setSeed(e.target.value);
+                reset();
+              }}
+            />
+          </label>
+          <button
+            className="button"
+            onClick={() => {
+              setSeed(String(freshSeed()));
+              reset();
+            }}
+          >
+            別のシード
+          </button>
+        </div>
+        <small>
+          {valid
+            ? "同じ版・局面・条件・シードで再現できます。"
+            : "0〜4294967295の半角整数を入力してください。"}
+        </small>
+        <label>
+          精度による自動停止
+          <select
+            aria-label="精度による自動停止"
+            value={target}
+            onChange={(e) => {
+              setTarget(+e.target.value);
+              reset();
+            }}
+          >
+            <option value="0">なし（回数指定）</option>
+            {[100, 200, 500, 1000].map((n) => (
+              <option key={n} value={n}>
+                収支差の幅 ±{n}点以内
+              </option>
+            ))}
+          </select>
+        </label>
+        {target ? (
+          <small>
+            100組ごとに最大1,000組まで判定します。全候補と基準の差が各20組以上でゼロ以外になり、分散が正で、補正した区間の半幅が目標以下なら停止します。
+          </small>
+        ) : (
+          <label>
+            候補ごとの試行数
+            <select
+              aria-label="候補ごとの試行数"
+              value={count}
+              onChange={(e) => {
+                const n = +e.target.value;
+                setCount(n);
+                if (n < done) reset();
+                else if (done)
+                  setStatus(n === done ? "解析完了" : "追加計算できます");
+              }}
+            >
+              {sizes.map((n) => (
+                <option key={n} value={n}>
+                  各{n}回
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </fieldset>
+      <div className="filters run-buttons">
+        {!running && data && !data.precision && nextLimit && (
+          <button
+            className="button primary"
+            onClick={() => start(true, done < max ? max : nextLimit)}
+          >
+            {done < max ? "続きから再開" : nextLimit + "組まで追加"}
+          </button>
+        )}
         <button
+          className={"button " + (!data || running ? "primary" : "")}
           disabled={!valid}
-          className="button primary"
           onClick={() => (running ? stop("停止しました") : start())}
         >
-          {running ? "停止" : "解析開始"}
+          {running ? "停止" : data ? "最初から計算" : "解析開始"}
         </button>
       </div>
       {status && (
         <>
-          <progress value={data?.done || 0} max={count} />
+          <progress value={done} max={max} />
           <p role="status">
-            {status} · {data?.done || 0} / {count} 組
+            {status} · {done} / {max} 組
           </p>
         </>
       )}
       {data && (
         <>
+          <Convergence series={data.series} names={names} />
           <small>
-            局収支の平均と、{tileName(options[0].p)}
-            切りを基準にした差です。括弧内は近似95%信頼区間です。
+            基準は{names[0]}です。
+            {target
+              ? "差の区間は100組ごとに表示し、複数回の判定と候補数を考慮して補正します。"
+              : "括弧内は近似95%信頼区間です。"}
           </small>
-          {data.result.map((r, i) => (
-            <div key={options[i].p} className="coach">
-              <strong>
-                {tileName(options[i].p)}切り　{number(r.net)}点
-              </strong>
-              <p>
-                和了 {rate(r.win)} ・ 放銃 {rate(r.loss)}
-              </p>
-              {i > 0 && (
+          {data.result.map((r, i) => {
+            const half = r.half;
+            return (
+              <div key={i} className="coach">
+                <strong>
+                  {names[i]}　{number(r.net)}点
+                </strong>
                 <p>
-                  差 {number(r.delta)}点（{range(r.delta, r.half)}）
-                  {r.half !== null && Math.abs(r.delta) <= r.half
-                    ? "差は不明確です。"
-                    : ""}
+                  和了 {rate(r.win)} ・ 放銃 {rate(r.loss)}
                 </p>
-              )}
-              <details>
-                <summary>推定の幅</summary>
-                <p>
-                  和了率 {limits(r.win95)}
-                  <br />
-                  放銃率 {limits(r.loss95)}
-                  <br />
-                  平均収支 {range(r.net, r.netHalf)}
-                </p>
-              </details>
-            </div>
-          ))}
+                <p>平均の標準誤差 {se(r.se)}</p>
+                {i > 0 && (
+                  <>
+                    <p>
+                      差 {number(r.delta)}点（{range(r.delta, half)}）
+                      {half !== null && Math.abs(r.delta) <= half
+                        ? "差は不明確です。"
+                        : ""}
+                    </p>
+                    <p>差の標準誤差 {se(r.pairedSE)}</p>
+                  </>
+                )}
+                <details>
+                  <summary>推定の幅（参考95%区間）</summary>
+                  <p>
+                    和了率 {limits(r.win95)}
+                    <br />
+                    放銃率 {limits(r.loss95)}
+                    <br />
+                    平均収支 {range(r.net, r.netHalf)}
+                  </p>
+                </details>
+              </div>
+            );
+          })}
           {!running && (
             <button className="button" onClick={() => download(data)}>
               解析条件・結果を保存（JSON）
@@ -190,14 +357,14 @@ export default function Analysis({ player, options }) {
           )}
           <p>
             <small>
-              PCG32 ・ シード {data.config.seed} ・ {data.done}
+              PCG32 ・ シード {data.config.seed} ・ {done}
               組。収支と差は30組未満または分散ゼロなら区間を保留します。
             </small>
           </p>
         </>
       )}
       <small>
-        公開情報からリーチ者には仮のテンパイ手、それ以外の相手には無作為な手を割り当てます。相手の手作りやCPU方針による偏りは区間に含みません。少数の試行では、まれな高得点で平均が大きく動きます。途中の数値は参考値です。閉じると停止します。
+        リーチ者には仮のテンパイ手を割り当てます。相手の手作りやCPUによる偏りは区間に含みません。まれな高得点や途中停止で推定が不安定になることがあります。閉じると停止し、局面や候補・設定を変えると計算をリセットします。
       </small>
     </details>
   );

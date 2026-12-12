@@ -1,3 +1,4 @@
+import { inferredHand } from "./inference.js";
 import { M, simulationGame } from "./engine.js";
 import { pcg32, shuffle, freshSeed } from "./random.js";
 import { fullSet, handTiles, normalize, parseTiles } from "./tiles.js";
@@ -98,7 +99,12 @@ function kanCounts(pos) {
     (ms) => ms.filter((x) => x.match(/\d/g).length === 4).length,
   );
 }
-export function sample(pos, pool, random = pcg32(freshSeed())) {
+export function sample(
+  pos,
+  pool,
+  random = pcg32(freshSeed()),
+  model = "uniform",
+) {
   const bag = shuffle(pool.slice(), random),
     hands = [];
   const seats = shuffle(
@@ -112,7 +118,9 @@ export function sample(pos, pool, random = pcg32(freshSeed())) {
       ready = pos.ready[i];
     hands[i] = ready
       ? readyTiles(bag, melds, random)
-      : bag.splice(0, 13 - 3 * melds.length);
+      : model === "inferred"
+        ? inferredHand(bag, melds, pos.rivers[i], random)
+        : bag.splice(0, 13 - 3 * melds.length);
   }
   shuffle(bag, random);
   // Shan.gangzimo() shifts one tile off the FRONT for each kan. The
@@ -213,11 +221,14 @@ export function startRound(pos, draw) {
   }
   return g;
 }
-export function rollout(pos, draw, discard) {
+export function rollout(pos, draw, discard, policy = "standard") {
   const g = startRound(pos, draw),
     m = g.model,
     l = pos.seat;
-  g.dapai(discard);
+  g._players[0].policy = policy;
+  if (policy === "riichi" && !g.allow_lizhi(discard))
+    throw Error("この牌ではリーチできません");
+  g.dapai(discard + (policy === "riichi" ? "*" : ""));
   for (let i = 0; i < 400; i++) {
     if (g._status === "pingju" || g._status === "hule") {
       const event = g._event.hule;
@@ -281,21 +292,38 @@ export function estimates(rows) {
     };
   });
 }
-export const analysisVersion = "pcg32-xsh-rr-crn-v1";
-export function* simulations({ pos, choices, seed, count }) {
+export const legacyVersion = "pcg32-xsh-rr-crn-v1";
+export const analysisVersion = "pcg32-xsh-rr-crn-v2";
+export function* simulations(
+  { pos, choices, seed, count, model = "uniform", mode = "discard" },
+  resume = {},
+) {
+  const policies =
+    mode === "riichi"
+      ? ["dama", "riichi"]
+      : mode === "defense"
+        ? ["push", "fold"]
+        : [];
   if (
     !Number.isInteger(count) ||
     count < 1 ||
     count > 1000 ||
     !Array.isArray(choices) ||
     choices.length < 1 ||
-    choices.length > 3
+    choices.length > 3 ||
+    !["uniform", "inferred"].includes(model) ||
+    !["discard", "riichi", "defense"].includes(mode) ||
+    (policies.length && choices.length !== 2) ||
+    (mode === "riichi" && choices[0] !== choices[1])
   )
     throw Error("解析条件が不正です");
-  const next = pcg32(seed),
+  const next = pcg32(seed, 54, resume.state),
     pool = unseen(pos);
-  for (let i = 0; i < count; i++) {
-    const draw = sample(pos, pool, next);
-    yield choices.map((p) => rollout(pos, draw, p));
+  for (let i = resume.done ?? 0; i < count; i++) {
+    const draw = sample(pos, pool, next, model);
+    const row = choices.map((p, j) => rollout(pos, draw, p, policies[j]));
+    resume.state = next.checkpoint();
+    resume.done = i + 1;
+    yield row;
   }
 }
