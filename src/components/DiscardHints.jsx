@@ -1,3 +1,7 @@
+import { useMemo } from "react";
+import { checkCut, reportFor, compareCut } from "../game/habits.js";
+import { readLessons } from "../game/tutor.js";
+import { historyStorage } from "../game/backup.js";
 import Defense from "./Defense.jsx";
 import { position } from "../game/simulation.js";
 import ComparePicker from "./ComparePicker.jsx";
@@ -7,7 +11,33 @@ import { points, explain, defense } from "../game/teacher.js";
 import Tile from "./Tile.jsx";
 import { tileName } from "../game/tiles.js";
 
+function HabitTip({ player, ranked, selected, historyVersion }) {
+  const repeated = useMemo(() => {
+    try {
+      return reportFor(
+        readLessons(historyStorage(localStorage)),
+      ).entries.filter((e) => e.repeated);
+    } catch {
+      return [];
+    }
+  }, [historyVersion]);
+  if (!selected || !repeated.length) return null;
+  const checks = checkCut(player, ranked, selected);
+  const entry = repeated.find((e) => checks[e.i]?.hit);
+  if (!entry) return null;
+  const pick = ranked.find((c) => c.p === selected);
+  if (!pick) return null;
+  return (
+    <div className="daily habit-tip" role="status">
+      <strong>
+        以前にも似た選び方をしました ・ {entry.matches}対局で{entry.count}回
+      </strong>
+      <p>{compareCut(entry.i, pick, checks[entry.i].other)}</p>
+    </div>
+  );
+}
 export default function DiscardHints({
+  historyVersion,
   voice,
   player,
   hint,
@@ -25,6 +55,12 @@ export default function DiscardHints({
 
   return (
     <section className="discard-hints" aria-label="捨てる牌の候補">
+      <HabitTip
+        player={player}
+        ranked={hint.ranked}
+        selected={selected}
+        historyVersion={historyVersion}
+      />
       {cuts.length > 1 && (
         <Defense
           key={JSON.stringify(position(player))}

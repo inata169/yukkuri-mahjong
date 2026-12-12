@@ -1,3 +1,4 @@
+import { checkCut, themes, compareCut } from "../game/habits.js";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Session } from "../game/engine.js";
 import { candidates } from "../game/advice.js";
@@ -81,7 +82,7 @@ function PublicTable({ session }) {
   );
 }
 const label = (a) => actionName(a.tile, a.kind === "riichi");
-function Breakdown({ session, card, answer, onPlay }) {
+function Breakdown({ session, card, answer, onPlay, focus, next, last }) {
   const ranked = useMemo(() => candidates(session.me), [session]);
   const cut = ranked.find((c) => c.p === answer.tile);
   const actual = card.pick + (card.declared ? "*" : "");
@@ -90,11 +91,17 @@ function Breakdown({ session, card, answer, onPlay }) {
     .filter(
       (a) => ["discard", "riichi"].includes(a.kind) && a.reply.dapai !== actual,
     );
-  const suggestion = ranked.find((c) => kind(c.p) !== kind(card.pick)).p;
+  const lesson =
+    focus == null ? null : checkCut(session.me, ranked, card.pick)[focus];
+  const suggestion =
+    lesson?.other.p ?? ranked.find((c) => kind(c.p) !== kind(card.pick)).p;
   const [other, setOther] = useState(
-    answer.reply.dapai !== actual
-      ? answer.reply.dapai
-      : (options.find((a) => a.tile === card.pick)?.reply.dapai ?? suggestion),
+    lesson && kind(answer.tile) === kind(card.pick)
+      ? suggestion
+      : answer.reply.dapai !== actual
+        ? answer.reply.dapai
+        : (options.find((a) => a.tile === card.pick)?.reply.dapai ??
+          suggestion),
   );
   const alternative = options.find((a) => a.reply.dapai === other);
   const cuts = uniqueCuts(ranked);
@@ -122,6 +129,16 @@ function Breakdown({ session, card, answer, onPlay }) {
           <p>{detail(cut)}</p>
         </div>
       </div>
+      {lesson && (
+        <div className="daily">
+          <strong>{themes[focus].title}</strong>
+          <p>{compareCut(focus, orig, lesson.other)}</p>
+          <p>{feedback(focus, cut, lesson.other)}</p>
+          <button className="button primary full" onClick={next}>
+            {last ? "練習を終えて成績に戻る" : "次の一手を解く"}
+          </button>
+        </div>
+      )}
       <div className="coach" role="status">
         <strong>先生の解説</strong>
         <p>{explain(ranked, cut)}</p>
@@ -189,7 +206,36 @@ function Breakdown({ session, card, answer, onPlay }) {
     </>
   );
 }
-function Problem({ card, session, retry }) {
+function feedback(i, cut, other) {
+  if (i === 0)
+    return cut.safe
+      ? "今回はリーチした全員に通る牌を選べました。"
+      : "今回は通ると確認できない牌です。守る選択肢も比べてみましょう。";
+  if (i === 4)
+    return kind(cut.p) === kind(other.p)
+      ? "普通の5を切って赤ドラを残せました。"
+      : "同じ種類の普通の5を切る方法も試しましょう。";
+  if (cut.shanten > other.shanten)
+    return "今回は先生の候補よりテンパイまでの段階が多い形です。";
+  if (
+    i === 3 &&
+    cut.shanten === other.shanten &&
+    cut.remaining < other.remaining
+  )
+    return (
+      "今回の受け入れは最大" +
+      cut.remaining +
+      "枚。先生の候補とあと" +
+      (other.remaining - cut.remaining) +
+      "枚の差です。"
+    );
+  return i === 3
+    ? "手を進める牌を十分に残せました。"
+    : i === 1
+      ? "今回はテンパイにできました。"
+      : "今回はテンパイまでの段階を抑えられました。";
+}
+export function Problem({ card, session, retry, focus, next, last }) {
   const [selected, setSelected] = useState(null),
     [answer, setAnswer] = useState(null),
     [playing, setPlaying] = useState(false),
@@ -233,6 +279,12 @@ function Problem({ card, session, retry }) {
         </div>
       ) : (
         <>
+          {focus != null && !playing && !answer && (
+            <div className="daily">
+              <strong>今回の目標</strong>
+              {themes[focus].question}
+            </div>
+          )}
           <PublicTable session={session} />
           {answer && !playing ? (
             <Breakdown
@@ -240,6 +292,9 @@ function Problem({ card, session, retry }) {
               card={card}
               answer={answer}
               onPlay={play}
+              focus={focus}
+              next={next}
+              last={last}
             />
           ) : (
             <>

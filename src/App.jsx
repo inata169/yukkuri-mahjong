@@ -387,6 +387,7 @@ export default function App() {
                 setSelected={setSelected}
                 onAction={step}
                 manual={mode === "manual"}
+                historyVersion={modal?.type}
                 hint={info}
                 showCall={
                   hintMode === "always" || (hintMode === "ask" && hintOpen)
@@ -470,6 +471,12 @@ export default function App() {
                       onClick={() => setModal({ type: "tutor" })}
                     >
                       何切る？で復習する
+                    </button>
+                    <button
+                      className="text-button"
+                      onClick={() => setModal({ type: "records", habits: true })}
+                    >
+                      成績で捨て牌のくせを見る
                     </button>
                   </div>
                 )}
@@ -628,7 +635,7 @@ export default function App() {
               onClear={forgetLessons}
             />
           )}
-          {modal.type === "records" && <Records />}
+          {modal.type === "records" && <Records initialHabits={modal.habits} />}
           {modal.type === "comparison" ? <Comparison /> : null}
           {modal.type === "settings" ? (
             <Settings
