@@ -4,34 +4,61 @@ import pkg from "../package.json" with { type: "json" };
 import assert from "node:assert/strict";
 import {
   analysisVersion,
+  legacyVersion,
   estimates,
   simulations,
 } from "../src/game/simulation.js";
+import {
+  trajectory,
+  meetsPrecision,
+  reportedEstimates,
+} from "../src/game/experiment.js";
+
 assert.ok(
   process.argv[2] && statSync(process.argv[2]).size <= 128 * 1024,
   "解析JSONファイルを指定してください",
 );
 const data = JSON.parse(readFileSync(process.argv[2], "utf8"));
-assert.equal(data.version, analysisVersion, "解析版が異なります");
-assert.equal(data.appVersion, pkg.version, "アプリの版が異なります");
+const { config, done } = data;
+const legacy = data.version === legacyVersion;
 assert.ok(
-  [30, 100, 500, 1000].includes(data.config.count) &&
-    data.done <= data.config.count,
+  legacy
+    ? ["0.6.0", "0.6.1"].includes(data.appVersion)
+    : data.version === analysisVersion && data.appVersion === pkg.version,
+  "アプリまたは解析の版が異なります",
+);
+assert.ok(
+  [30, 100, 500, 1000].includes(config.count) && done <= config.count,
   "試行数が不正です",
 );
-const results = estimates([
-  ...simulations({ ...data.config, count: data.done }),
-]);
+const input = { ...config, count: done };
+if (legacy) Object.assign(input, { model: "uniform", mode: "discard" });
+const rows = [...simulations(input)],
+  result = legacy ? estimates(rows) : reportedEstimates(rows, config.target);
 assert.deepEqual(
-  JSON.parse(JSON.stringify(results)),
+  JSON.parse(JSON.stringify(result)),
   data.result,
   "計算結果が異なります",
 );
-console.log(
-  "再現一致",
-  analysisVersion,
-  "シード",
-  data.config.seed,
-  "完了組数",
-  data.done,
-);
+if (!legacy) {
+  if (config.target) {
+    assert.ok(
+      config.count === 1000 && [100, 200, 500, 1000].includes(config.target),
+      "停止条件が異なります",
+    );
+    for (let n = 100; n < done; n += 100) {
+      const prior = rows.slice(0, n);
+      assert.ok(
+        !meetsPrecision(prior, estimates(prior), config.target),
+        "停止時点を超えています",
+      );
+    }
+  }
+  assert.deepEqual(trajectory(rows), data.series, "収束グラフが異なります");
+  assert.equal(
+    meetsPrecision(rows, result, config.target),
+    data.precision,
+    "停止判定が異なります",
+  );
+}
+console.log("再現一致", data.version, "シード", config.seed, "完了組数", done);

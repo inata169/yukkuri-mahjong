@@ -1,5 +1,6 @@
 import { position } from "../game/simulation.js";
-import Analysis from "./Analysis.jsx";
+import ComparePicker from "./ComparePicker.jsx";
+import { uniqueCuts, suggestedCuts } from "../game/picks.js";
 import { speak } from "../game/speech.js";
 import { points, explain, defense } from "../game/teacher.js";
 import Tile from "./Tile.jsx";
@@ -12,13 +13,8 @@ export default function DiscardHints({
   selected,
   onSelect,
 }) {
-  const options = [];
-  for (const candidate of hint.ranked) {
-    if (options.some(({ p }) => p.slice(0, 2) === candidate.p.slice(0, 2)))
-      continue;
-    options.push(candidate);
-    if (options.length === 3) break;
-  }
+  const cuts = uniqueCuts(hint.ranked),
+    options = suggestedCuts(cuts);
   const recommended = options[0];
   const current = hint.ranked.find(({ p }) => p === selected) ?? recommended;
   const improvements = current.improvements.filter(({ count }) => count > 0);
@@ -143,10 +139,11 @@ export default function DiscardHints({
         </details>
       ) : null}
       {options.length > 1 && (
-        <Analysis
-          key={JSON.stringify([position(player), options.map((o) => o.p)])}
+        <ComparePicker
+          key={JSON.stringify(position(player))}
+          cuts={cuts}
           player={player}
-          options={options}
+          selected={selected}
         />
       )}
     </section>

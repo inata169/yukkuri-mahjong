@@ -4,7 +4,7 @@ const RANGE = 2 ** 32;
 export function validSeed(value) {
   return Number.isInteger(value) && value >= 0 && value < RANGE;
 }
-export function pcg32(seed, stream = 54) {
+export function pcg32(seed, stream = 54, checkpoint) {
   if (!validSeed(seed) || !validSeed(stream))
     throw Error("乱数シードは0〜4294967295の整数です。");
   const increment = 2n * BigInt(stream) + 1n;
@@ -17,6 +17,12 @@ export function pcg32(seed, stream = 54) {
     return ((bits >>> rot) | (bits << (32 - rot))) >>> 0;
   }
   next();
+  if (checkpoint !== undefined) {
+    if (!/^[0-9a-f]{1,16}$/.test(checkpoint))
+      throw Error("乱数の再開情報が不正です");
+    state = BigInt("0x" + checkpoint);
+  }
+  next.checkpoint = () => state.toString(16);
   return next;
 }
 // The accepted interval contains an integral number of batches of size n.
