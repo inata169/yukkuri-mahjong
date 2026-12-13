@@ -1,6 +1,6 @@
 import { isSafe, visibleCounts } from "./advice.js";
 import { threats, danger } from "./strategy.js";
-import { normalize, tileName, WINDS } from "./tiles.js";
+import { normalize, tileName, WINDS, handTiles, parseTiles } from "./tiles.js";
 
 export function safetyReason(player, seat, p) {
   const river = player.model.he[seat],
@@ -134,4 +134,47 @@ export function defenseGuide(player, cuts) {
     advice,
     seen,
   };
+}
+
+// Each possible sequence is described by the two tiles an opponent would need.
+export function sequenceRoutes(p, seen, river) {
+  const tile = normalize(p),
+    suit = tile[0],
+    n = Number(tile[1]);
+  if (suit === "z") return [];
+  return [n - 2, n - 1, n]
+    .filter((start) => start >= 1 && start <= 7)
+    .map((start) => {
+      const pair = [start, start + 1, start + 2]
+        .filter((v) => v !== n)
+        .map((v) => suit + v);
+      const other = n === start ? n + 3 : n === start + 2 ? n - 3 : 0;
+      const end = other >= 1 && other <= 9 ? suit + other : null;
+      return {
+        pair,
+        end,
+        suji: !!(end && river?.find(end)),
+        walls: pair.filter((t) => seen[t] === 4),
+      };
+    });
+}
+
+export function wallSources(player, tile) {
+  const entries = [];
+  function add(label, tiles) {
+    const count = tiles.filter((p) => normalize(p) === normalize(tile)).length;
+    if (count) entries.push(label + count + "枚");
+  }
+  add("手牌", handTiles(player.shoupai));
+  player.model.he.forEach((river, i) =>
+    add(
+      WINDS[i] + "家の捨て牌",
+      river._pai.filter((p) => !/[+=-]$/.test(p)),
+    ),
+  );
+  player.model.shoupai.forEach((hand, i) =>
+    add(WINDS[i] + "家の鳴き・カン", hand._fulou.flatMap(parseTiles)),
+  );
+  add("ドラ表示牌", player.shan.baopai);
+  return entries;
 }

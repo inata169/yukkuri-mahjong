@@ -64,6 +64,7 @@ export default function DiscardHints({
         <Defense
           key={JSON.stringify(position(player))}
           player={player}
+          selected={selected}
           cuts={cuts}
         />
       )}

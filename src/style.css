@@ -2586,3 +2586,28 @@ select {
 [data-size="large"] .tutor .your-hand {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+
+.coach-notice {
+  width:100%; display:flex; align-items:center; justify-content:space-between;
+  gap:8px; padding:10px 12px; border:1px solid #80b8a6; border-radius:12px;
+  margin-top:10px; background:#ebfaf3; color:#125846; text-align:left;
+  line-height:1.55; font-size:.9rem; min-height:46px;
+}
+.coach-notice b {flex:none}
+.coach-notice strong {display:block}
+.coach-notice.caution,.coach-warning {background:#fff3db;color:#833605;border-color:#db9c33}
+.coach-warning {padding:12px;border-radius:10px}
+.coach-lesson {line-height:1.65;overflow-wrap:anywhere}
+.coach-lesson h3 {margin:4px 0 12px}
+.coach-lesson article {padding:12px 0;border-top:1px solid #84a99c80}
+.coach-lesson summary {cursor:pointer; padding:10px 0}
+.coach-groups {display:flex;gap:9px;flex-wrap:wrap;margin:10px 3px}
+.coach-groups>span {display:inline-flex;gap:1px}
+.coach-groups>span>span {display:flex;align-items:center}
+.coach-groups .tile {width:23px;height:32px}
+.coach-new {outline:3px solid #d78612;border-radius:4px;z-index:1}
+.guard-pair { display:inline-flex; gap:2px;vertical-align:middle; margin:3px 4px 3px 0 }
+.guard-pair .tile { width:24px;height:33px }
+.guard-lesson { line-height:1.65; margin:9px 0; padding:9px 10px; border-left:3px solid #479e88; background:#489e8810; overflow-wrap:anywhere }
+.guard-focus .risk-person {border-top:1px solid var(--border);padding:9px 0}
+.guard-focus summary {min-height:44px; cursor:pointer}

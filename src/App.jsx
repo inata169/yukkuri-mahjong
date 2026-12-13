@@ -1,3 +1,9 @@
+import { waitReport } from "./game/waits.js";
+import {
+  WaitNotice,
+  WaitLesson,
+  rememberWait,
+} from "./components/WaitCoach.jsx";
 import useSound, { ReadAloud } from "./components/useSound.js";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
@@ -91,6 +97,20 @@ export default function App() {
     document.documentElement.dataset.font = session.settings.font;
   }, [session, revision]);
   const hintMode = session.settings.hints;
+  const waits = useMemo(() => {
+    if (
+      mode !== "manual" ||
+      session.roundEnd ||
+      session.finished ||
+      hintMode === "off" ||
+      !session.settings.coach ||
+      actions.some((a) => a.kind === "win")
+    )
+      return null;
+    const cut = selected?.token;
+    if (cut && !discardTiles.has(cut)) return null;
+    return waitReport(session.me, cut);
+  }, [session, actions, discardTiles, selected, mode, hintMode]);
   const canCompare =
     mode === "manual" &&
     !actions.some((a) => a.kind === "win") &&
@@ -122,6 +142,7 @@ export default function App() {
   function updateSettings(change) {
     if (change.hints) setHintOpen(false);
     session.updateSettings(change);
+    if (change.waitVoice === false) sound.stopReading();
     if (change.voice === false) sound.stopReading();
     if (change.voice === true) sound.test("voice");
     setRevision((n) => n + 1);
@@ -309,20 +330,20 @@ export default function App() {
                         : "";
   return (
     <ReadAloud.Provider value={session.settings.voice ? sound.read : null}>
-    <div
-      className="app"
-      onClickCapture={(e) => {
-        if (!e.target.closest(".sound-settings")) sound.unlock();
-        if (
-          e.target.closest(
-            ".your-hand button, .pick-list button, .discard-option",
+      <div
+        className="app"
+        onClickCapture={(e) => {
+          if (!e.target.closest(".sound-settings")) sound.unlock();
+          if (
+            e.target.closest(
+              ".your-hand button, .pick-list button, .discard-option",
+            )
           )
-        )
-          sound.cue({ select: true });
-      }}
-      data-size={session.settings.size}
-      data-side={session.settings.side}
-    >
+            sound.cue({ select: true });
+        }}
+        data-size={session.settings.size}
+        data-side={session.settings.side}
+      >
       <header className="app-header">
         <div className="brand">
           <span className="brand-tile">發</span>
@@ -417,7 +438,18 @@ export default function App() {
                     ? "一時停止中です。手動でも操作できます。"
                     : session.status()
                 }
-              />
+              >
+                {waits && (
+                  <WaitNotice
+                    report={waits}
+                    settings={session.settings}
+                    open={() => {
+                      session.assisted = true;
+                      setModal({ type: "wait", report: waits });
+                    }}
+                  />
+                )}
+              </Hand>
             </div>
           </Match.Provider>
           {session.roundEnd ? (
@@ -482,7 +514,9 @@ export default function App() {
                     </button>
                     <button
                       className="text-button"
-                      onClick={() => setModal({ type: "records", habits: true })}
+                      onClick={() =>
+                        setModal({ type: "records", habits: true })
+                      }
                     >
                       成績で捨て牌のくせを見る
                     </button>
@@ -620,7 +654,9 @@ export default function App() {
               globalThis.__MAHJONG_NOTICE ||
               `${import.meta.env.BASE_URL}licenses/index.html`
             }
-            download={globalThis.__MAHJONG_NOTICE ? "LICENSES.txt" : undefined}
+            download={
+              globalThis.__MAHJONG_NOTICE ? "LICENSES.txt" : undefined
+            }
             target="_blank"
             rel="noreferrer"
           >
@@ -636,14 +672,32 @@ export default function App() {
         />
       </footer>
       {modal ? (
-        <Modal title={title} onClose={() => setModal(null)}>
+        <Modal
+          title={modal.type === "wait" ? "待ち方アシスタント" : title}
+          onClose={() => {
+            if (modal.type === "wait") {
+              rememberWait(modal.report.kind);
+              sound.stopReading();
+            }
+            setModal(null);
+          }}
+        >
+          {modal.type === "wait" && (
+            <WaitLesson
+              report={modal.report}
+              settings={session.settings}
+              read={sound.read}
+            />
+          )}
           {modal.type === "tutor" && (
             <Tutor
               current={session.finished ? session.matchId : null}
               onClear={forgetLessons}
             />
           )}
-          {modal.type === "records" && <Records initialHabits={modal.habits} />}
+          {modal.type === "records" && (
+            <Records initialHabits={modal.habits} />
+          )}
           {modal.type === "comparison" ? <Comparison /> : null}
           {modal.type === "settings" ? (
             <Settings
@@ -771,7 +825,7 @@ export default function App() {
           ) : null}
         </Modal>
       ) : null}
-    </div>
+      </div>
     </ReadAloud.Provider>
   );
 }

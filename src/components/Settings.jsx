@@ -1,3 +1,4 @@
+import { waitOptions } from "../game/waits.js";
 import Tile from "./Tile.jsx";
 import { LEVELS, PRESETS } from "../game/engine.js";
 import { STYLES, CPU_TYPES } from "../game/strategy.js";
@@ -83,6 +84,23 @@ export default function Settings({
             onChange={(e) => onChange({ dark: e.target.checked })}
           />
         </label>
+      </fieldset>
+      <fieldset>
+        <legend>待ち方アシスタント</legend>
+        {Object.entries(waitOptions).map(([key, [label]]) => (
+          <label key={key} className="switch-label">
+            {label}
+            <input
+              type="checkbox"
+              checked={settings[key]}
+              disabled={key !== "coach" && !settings.coach}
+              onChange={(e) => onChange({ [key]: e.target.checked })}
+            />
+          </label>
+        ))}
+        <small>
+          「ヒントなし」では表示しません。「なぜ？」などで詳しい解説を開くと練習対局になります。
+        </small>
       </fieldset>
       <fieldset className="sound-settings">
         <legend>音の設定</legend>
