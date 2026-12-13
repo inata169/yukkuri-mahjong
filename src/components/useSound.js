@@ -1,20 +1,31 @@
 import { createContext, useEffect, useRef, useState } from "react";
-import { createSound } from "../game/sound.js";
+import { createSound, songs } from "../game/sound.js";
 import { createReader } from "../game/speech.js";
 
 export const ReadAloud = createContext(null);
 const key = "yukkuri-mahjong-sound-v1";
-function load() {
+export function loadSound(initial) {
+  let value;
   try {
-    const value = JSON.parse(localStorage.getItem(key));
-    return { sfx: value?.sfx === true, bgm: value?.bgm === true };
-  } catch {
-    return { sfx: false, bgm: false };
-  }
+    value = JSON.parse(localStorage.getItem(key));
+  } catch {}
+  return {
+    sfx: value?.sfx === true,
+    bgm: value?.bgm === true,
+    voice: typeof value?.voice === "boolean" ? value.voice : initial.voice,
+    waitVoice:
+      typeof value?.waitVoice === "boolean"
+        ? value.waitVoice
+        : initial.waitVoice,
+    song: Object.hasOwn(songs, value?.song) ? value.song : "piano",
+    speaker: typeof value?.speaker === "string" ? value.speaker : "auto",
+    rate: [0.85, 1, 1.15].includes(value?.rate) ? value.rate : 1,
+  };
 }
 
-export default function useSound() {
-  const [settings, set] = useState(load);
+export default function useSound(initial) {
+  const [settings, set] = useState(() => loadSound(initial));
+  const [status, report] = useState("");
   const [error, warn] = useState("");
   const audio = useRef(null),
     reader = useRef(null),
@@ -50,13 +61,19 @@ export default function useSound() {
   function read(text) {
     if (document.hidden) return;
     reader.current ??= createReader();
-    reader.current.read(text, () =>
-      warn("音声を再生できません。日本語の読み上げ設定も確認してください。"),
+    report("");
+    reader.current.read(
+      text,
+      () =>
+        warn("音声を再生できません。日本語の読み上げ設定も確認してください。"),
+      current.current,
+      report,
     );
   }
   function test(field) {
     warn("");
-    if (field === "voice") return read("東が第一候補です。");
+    if (field === "voice")
+      return read("東が第一候補です。役やドラの評価が高くなります。");
     if (field === "bgm") audio.current?.restart();
     unlock();
     if (field === "sfx") cue({ hule: true });
@@ -66,6 +83,10 @@ export default function useSound() {
     current.current = next;
     set(next);
     warn("");
+    if (["rate", "speaker", "voice", "waitVoice"].includes(field)) {
+      reader.current?.stop();
+      report("");
+    }
     unlock();
     if (field === "sfx" && value) cue({ hule: true });
     try {
@@ -73,6 +94,17 @@ export default function useSound() {
     } catch {
       warn("音の設定を保存できません。この画面でのみ有効です。");
     }
+  }
+  function recover() {
+    warn("");
+    report("");
+    reader.current?.stop();
+    reader.current = null;
+    audio.current?.close()?.catch(failed);
+    audio.current = null;
+    unlock();
+    if (current.current.sfx) cue({ hule: true });
+    if (!current.current.bgm && !current.current.sfx) test("voice");
   }
   useEffect(() => {
     function hide() {
@@ -96,6 +128,8 @@ export default function useSound() {
   }, []);
   return {
     settings,
+    status,
+    recover,
     error,
     change,
     unlock,
