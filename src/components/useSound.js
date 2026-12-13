@@ -11,6 +11,7 @@ export function loadSound(initial) {
   } catch {}
   return {
     sfx: value?.sfx === true,
+    solo: value?.solo === true,
     bgm: value?.bgm === true,
     voice: typeof value?.voice === "boolean" ? value.voice : initial.voice,
     waitVoice:
@@ -30,7 +31,8 @@ export default function useSound(initial) {
   const audio = useRef(null),
     reader = useRef(null),
     current = useRef(settings);
-  const active = useRef(false);
+  const active = useRef(false),
+    quiet = useRef(false);
   function failed(e) {
     if (e?.name === "AbortError" || document.hidden) return;
     warn("再生を開始できません。「音の設定」で試聴し直してください。");
@@ -38,6 +40,7 @@ export default function useSound(initial) {
   function unlock() {
     if (
       document.hidden ||
+      quiet.current ||
       (!current.current.sfx && !current.current.bgm && !audio.current)
     )
       return;
@@ -50,13 +53,34 @@ export default function useSound(initial) {
     }
   }
   function cue(event) {
-    if (current.current.sfx && !document.hidden) {
+    if (current.current.sfx && !document.hidden && !quiet.current) {
       try {
         audio.current?.cue(event)?.catch(failed);
       } catch (e) {
         failed(e);
       }
     }
+  }
+  function beginSpeech() {
+    if (!current.current.solo) return;
+    quiet.current = true;
+    audio.current?.hide()?.catch(failed);
+    // Request playback routing only during an explicitly isolated reading.
+    let session, previous;
+    try {
+      session = window.navigator?.audioSession;
+      if (session) {
+        previous = session.type;
+        session.type = "playback";
+      }
+    } catch {}
+    return () => {
+      try {
+        if (previous && session?.type === "playback") session.type = previous;
+      } catch {}
+      quiet.current = false;
+      if (active.current) unlock();
+    };
   }
   function read(text) {
     if (document.hidden) return;
@@ -66,7 +90,7 @@ export default function useSound(initial) {
       text,
       () =>
         warn("音声を再生できません。日本語の読み上げ設定も確認してください。"),
-      current.current,
+      { ...current.current, beginSpeech },
       report,
     );
   }
@@ -83,7 +107,7 @@ export default function useSound(initial) {
     current.current = next;
     set(next);
     warn("");
-    if (["rate", "speaker", "voice", "waitVoice"].includes(field)) {
+    if (["rate", "speaker", "voice", "waitVoice", "solo"].includes(field)) {
       reader.current?.stop();
       report("");
     }
@@ -94,6 +118,10 @@ export default function useSound(initial) {
     } catch {
       warn("音の設定を保存できません。この画面でのみ有効です。");
     }
+  }
+  function tryVoice(field, value) {
+    change(field, value);
+    test("voice");
   }
   function recover() {
     warn("");
@@ -108,7 +136,10 @@ export default function useSound(initial) {
   }
   useEffect(() => {
     function hide() {
+      const wasActive = active.current;
+      active.current = false;
       reader.current?.stop();
+      active.current = wasActive;
       audio.current?.hide()?.catch(failed);
     }
     function visibility() {
@@ -122,6 +153,7 @@ export default function useSound(initial) {
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", visibility);
+      active.current = false;
       reader.current?.stop();
       audio.current?.close()?.catch(() => {});
     };
@@ -130,6 +162,7 @@ export default function useSound(initial) {
     settings,
     status,
     recover,
+    tryVoice,
     error,
     change,
     unlock,

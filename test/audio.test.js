@@ -74,7 +74,7 @@ test("quick tile changes and mute invalidate stale speech failures", async (t) =
   assert.equal(players.length, 2);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].text, "チュン");
-  assert.equal(calls[0].voice.lang, "ja-JP");
+  assert.equal(calls[0].lang, "ja-JP");
   reader.read("南", assert.fail, { speaker: "clips" });
   reader.stop();
   await Promise.resolve();
@@ -202,7 +202,8 @@ test("端末の日本語音声で解説を一続きに読み、指定した声�
   assert.equal(utterances[0].voice, voices[2]);
   assert.equal(utterances[0].rate, 0.85);
   reader.read("東", assert.fail);
-  assert.equal(utterances[1].voice, voices[1]);
+  assert.equal(utterances[1].voice, undefined);
+  assert.equal(utterances[1].lang, "ja-JP");
   utterances[0].onerror();
   assert.equal(media.length, 0);
   utterances[1].onerror();
@@ -261,4 +262,89 @@ test("効果音もメディア再生し、曲変更・非表示・再開・オ�
   sound.cue({ select: true });
   assert.ok(players.every((p) => p.paused));
   sound.close();
+});
+
+test("端末がspeakingのまま、開始直後に終了、終了通知なしの各ケースで同梱音声へ戻す", async (t) => {
+  const old = globalThis.window;
+  t.after(() => {
+    if (old === undefined) delete globalThis.window;
+    else globalThis.window = old;
+  });
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const messages = [],
+    played = [],
+    status = [];
+  const kyoko = {
+    voiceURI: "jp-kyoko",
+    name: "Kyoko",
+    lang: "ja-JP",
+    default: true,
+  };
+  globalThis.window = {
+    Audio: class {
+      pause() {}
+      play() {
+        played.push(this.src);
+      }
+    },
+    SpeechSynthesisUtterance: class {
+      constructor(text) {
+        this.text = text;
+      }
+    },
+    speechSynthesis: {
+      speaking: true,
+      getVoices: () => [kyoko],
+      speak(msg) {
+        messages.push(msg);
+      },
+      cancel() {},
+    },
+  };
+  const reader = createReader();
+  let paused = 0;
+  const start = (speaker) =>
+    reader.read(
+      "東が第一候補です。",
+      assert.fail,
+      {
+        speaker,
+        beginSpeech() {
+          paused++;
+          return () => paused--;
+        },
+      },
+      (s) => status.push(s),
+    );
+  start("auto");
+  assert.equal(messages[0].voice, undefined);
+  assert.equal(messages[0].lang, "ja-JP");
+  assert.equal(paused, 1);
+  t.mock.timers.tick(2600);
+  assert.equal(played.length, 1);
+  assert.equal(paused, 0);
+  start("jp-kyoko");
+  assert.equal(messages[1].voice, kyoko);
+  messages[1].onstart();
+  messages[1].onend();
+  assert.equal(played.length, 2);
+  assert.equal(paused, 0);
+  start("auto");
+  messages[2].onstart();
+  t.mock.timers.tick(30000);
+  assert.equal(played.length, 3);
+  assert.equal(paused, 0);
+  start("jp-kyoko");
+  messages[3].onstart();
+  t.mock.timers.tick(1400);
+  messages[3].onend();
+  assert.match(status.at(-1), /Kyokoから終了通知/);
+  assert.equal(paused, 0);
+  start("auto");
+  messages[4].onstart();
+  reader.stop();
+  messages[4].onerror();
+  t.mock.timers.tick(30000);
+  assert.equal(paused, 0);
+  assert.equal(played.length, 3);
 });

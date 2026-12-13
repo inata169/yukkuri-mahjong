@@ -184,9 +184,7 @@ export default function Settings({
                       value={missing ? "auto" : speaker}
                       onChange={(e) => sound.change("speaker", e.target.value)}
                     >
-                      <option value="auto">
-                        自動 · 端末の日本語音声を優先
-                      </option>
+                      <option value="auto">自動 · 日本語だけを指定</option>
                       {voices.map((v, i) => (
                         <option key={i} value={v.voiceURI}>
                           {v.name}
@@ -208,6 +206,25 @@ export default function Settings({
                       <option value="1.15">少し速く</option>
                     </select>
                   </label>
+                  {speaker !== "clips" &&
+                    (enabled || sound.settings.waitVoice) && (
+                      <label className="switch-label">
+                        <span>
+                          声だけで読み上げる
+                          <small>
+                            端末の声が出ないときにオン。読み上げ中はBGMと効果音を休み、終わると元に戻します。
+                          </small>
+                        </span>
+                        <input
+                          type="checkbox"
+                          aria-label="声だけで読み上げる"
+                          checked={sound.settings.solo}
+                          onChange={(e) =>
+                            sound.tryVoice("solo", e.target.checked)
+                          }
+                        />
+                      </label>
+                    )}
                   <small>
                     待ち方の解説は端末の日本語音声を使います。牌名と先生の解説には予備の同梱音声があります。
                   </small>
@@ -236,6 +253,22 @@ export default function Settings({
           );
         })}
         {sound.status && <small role="status">{sound.status}</small>}
+        {sound.status &&
+          speaker !== "clips" &&
+          (sound.settings.voice || sound.settings.waitVoice) && (
+            <>
+              <small>
+                通知が届いても無音の場合は「声だけで読み上げる」をお試しください。
+              </small>
+              <button
+                type="button"
+                className="button full"
+                onClick={() => sound.tryVoice("speaker", "clips")}
+              >
+                同梱音声に切り替えて試す
+              </button>
+            </>
+          )}
         {[
           sound.settings.bgm,
           sound.settings.sfx,
