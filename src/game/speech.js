@@ -108,24 +108,38 @@ export function createReader() {
   let audio,
     request = 0,
     utterance,
-    timer;
+    timer,
+    release;
+  function finishDevice() {
+    clearTimeout(timer);
+    utterance = null;
+    const done = release;
+    release = null;
+    done?.();
+  }
   function stop() {
     request++;
     clearTimeout(timer);
     audio?.pause();
-    if (utterance) window.speechSynthesis?.cancel();
-    utterance = null;
+    if (utterance) {
+      try {
+        window.speechSynthesis?.cancel();
+      } finally {
+        finishDevice();
+      }
+    }
   }
   function read(text, failed, options = {}, report = () => {}) {
     stop();
     const id = request;
     const parts = readingParts(text);
-    const voices = japaneseVoices();
+    // Automatic Japanese must not explicitly bind the same voice as Kyoko.
     const voice =
-      voices.find((v) => v.voiceURI === options.speaker) ||
-      voices.find((v) => v.default) ||
-      voices.find((v) => v.localService) ||
-      voices[0];
+      options.speaker && !["auto", "clips"].includes(options.speaker)
+        ? japaneseVoices().find((v) => v.voiceURI === options.speaker)
+        : undefined;
+    const label = voice?.name || "日本語（自動）";
+    let reason = "";
     let mediaTried = false,
       speechTried = false;
     function media() {
@@ -140,7 +154,7 @@ export function createReader() {
         audio.src = "data:audio/mpeg;base64," + btoa(data);
         const started = audio.play();
         Promise.resolve(started).then(() => {
-          if (id === request) report("同梱音声で再生");
+          if (id === request) report(reason + "同梱音声で再生");
         }, speak);
       } catch {
         speak();
@@ -155,36 +169,50 @@ export function createReader() {
         const msg = new window.SpeechSynthesisUtterance(narration(text));
         utterance = msg;
         msg.lang = "ja-JP";
-        msg.rate = options.rate ?? 1;
+        msg.volume = 1;
+        if (options.rate && options.rate !== 1) msg.rate = options.rate;
         if (voice) msg.voice = voice;
         const valid = () => id === request && utterance === msg;
+        let started;
+        function retry(why) {
+          if (!valid()) return;
+          reason = why + "。";
+          utterance = null;
+          try {
+            synth.cancel();
+          } catch {}
+          finishDevice();
+          media();
+        }
         msg.onstart = () => {
           if (!valid()) return;
+          started = Date.now();
           clearTimeout(timer);
-          report((voice?.name || "端末の日本語音声") + "で読み上げ");
+          report(label + "から開始通知が届きました");
+          // A start callback doesn't guarantee an end callback, or audible sound.
+          timer = setTimeout(
+            () => retry("終了通知がありません"),
+            Math.max(8000, msg.text.length * 550),
+          );
         };
         msg.onend = () => {
           if (!valid()) return;
-          clearTimeout(timer);
-          utterance = null;
+          if (
+            started === undefined ||
+            Date.now() - started < Math.min(450, msg.text.length * 25)
+          )
+            return retry("端末の読み上げがすぐに終了しました");
+          finishDevice();
+          report(label + "から終了通知が届きました");
         };
-        msg.onerror = () => {
-          if (!valid()) return;
-          clearTimeout(timer);
-          utterance = null;
-          media();
-        };
+        msg.onerror = () => retry("端末の読み上げに失敗しました");
+        release = options.beginSpeech?.();
         if (synth.paused) synth.resume();
-        timer = setTimeout(() => {
-          if (!valid() || synth.speaking) return;
-          utterance = null;
-          synth.cancel();
-          media();
-        }, 2500);
+        report(label + "に読み上げを依頼しました");
+        timer = setTimeout(() => retry("開始通知がありません"), 2500);
         synth.speak(msg);
       } catch {
-        clearTimeout(timer);
-        utterance = null;
+        finishDevice();
         media();
       }
     }
