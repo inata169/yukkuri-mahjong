@@ -1648,9 +1648,36 @@ select {
   max-width: 82px;
 }
 [data-size="small"] .your-hand .tile {
+  width: 78%;
   max-width: 38px;
+  min-height: 0;
   justify-self: center;
 }
+/* Expand only the hit area, keeping the smaller tile artwork distinct. */
+[data-size="small"] .your-hand button.tile::after {
+  content: "";
+  position: absolute;
+  width: 128%;
+  height: max(100%, 44px);
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+}
+.size-demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.size-demo .tile {
+  width: 36px;
+  height: auto;
+  aspect-ratio: 75/104;
+}
+[data-size="small"] .size-demo .tile {width:28px}
+[data-size="large"] .size-demo .tile {width:48px}
+.sound-choice .button {margin-top:8px;min-height:44px}
+.sound-choice + .sound-choice {padding-top:12px;border-top:1px solid var(--border)}
 @media (max-width: 540px) {
   [data-size="large"] .your-hand {
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2554,3 +2581,8 @@ select {
 .habits details p + p { margin-top:8px }
 .habit-tip {font-size:.92rem}
 .habit-quiz h3:focus {outline:none}
+
+/* The review hand stays in a narrower dialog on tablet and desktop. */
+[data-size="large"] .tutor .your-hand {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}

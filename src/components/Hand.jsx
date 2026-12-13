@@ -1,4 +1,5 @@
-import { speak } from "../game/speech.js";
+import { useContext } from "react";
+import { ReadAloud } from "./useSound.js";
 import { callChoices } from "../game/teacher.js";
 import { Lightbulb } from "lucide-react";
 import Tile from "./Tile.jsx";
@@ -21,6 +22,7 @@ export default function Hand({
   toggleCall,
   onToggleHint,
 }) {
+  const read = useContext(ReadAloud);
   const hand = session.me.shoupai,
     tiles = handTiles(hand).map((p, index, all) => {
       const tsumo = index === all.length - 1 && hand._zimo?.length === 2;
@@ -37,7 +39,7 @@ export default function Hand({
   );
   function select(value) {
     setSelected(value);
-    if (session.settings.voice) speak(tileName(value.token));
+    read?.(tileName(value.token));
   }
   function selectHint(token) {
     if (selected?.token.slice(0, 2) === token.slice(0, 2)) return;
@@ -155,7 +157,7 @@ export default function Hand({
       {hint ? (
         <DiscardHints
           historyVersion={historyVersion}
-          voice={session.settings.voice}
+          voice={read}
           player={session.me}
           hint={hint}
           selected={selected?.token}

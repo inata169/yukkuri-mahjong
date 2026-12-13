@@ -24,3 +24,5 @@ Interface:
   Lucide — ISC, see Lucide-ISC.txt
 
 This application's original code is MIT licensed; see application-MIT.txt.
+
+Japanese speech clips: HTS Voice "Mei", MMDAgent Project Team, CC BY 3.0. See Mei.txt.
