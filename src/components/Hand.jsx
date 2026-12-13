@@ -9,6 +9,7 @@ import { handTiles, tileName } from "../game/tiles.js";
 
 export default function Hand({
   session,
+  children,
   actions,
   selected,
   setSelected,
@@ -154,6 +155,7 @@ export default function Hand({
           )}
         </div>
       ) : null}
+      {children}
       {hint ? (
         <DiscardHints
           historyVersion={historyVersion}

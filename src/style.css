@@ -2586,3 +2586,23 @@ select {
 [data-size="large"] .tutor .your-hand {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+
+.coach-notice {
+  width:100%; display:flex; align-items:center; justify-content:space-between;
+  gap:8px; padding:10px 12px; border:1px solid #80b8a6; border-radius:12px;
+  margin-top:10px; background:#ebfaf3; color:#125846; text-align:left;
+  line-height:1.55; font-size:.9rem; min-height:46px;
+}
+.coach-notice b {flex:none}
+.coach-notice strong {display:block}
+.coach-notice.caution,.coach-warning {background:#fff3db;color:#833605;border-color:#db9c33}
+.coach-warning {padding:12px;border-radius:10px}
+.coach-lesson {line-height:1.65;overflow-wrap:anywhere}
+.coach-lesson h3 {margin:4px 0 12px}
+.coach-lesson article {padding:12px 0;border-top:1px solid #84a99c80}
+.coach-lesson summary {cursor:pointer; padding:10px 0}
+.coach-groups {display:flex;gap:9px;flex-wrap:wrap;margin:10px 3px}
+.coach-groups>span {display:inline-flex;gap:1px}
+.coach-groups>span>span {display:flex;align-items:center}
+.coach-groups .tile {width:23px;height:32px}
+.coach-new {outline:3px solid #d78612;border-radius:4px;z-index:1}

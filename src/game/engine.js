@@ -1,3 +1,4 @@
+import { waitOptions } from "./waits.js";
 import { newTutor, nextRound, observe, validateTutor } from "./tutor.js";
 import { uniqueCuts } from "./picks.js";
 import { shuffle, pcg32 } from "./random.js";
@@ -19,6 +20,9 @@ export const DEFAULT_SETTINGS = {
   styles: ["standard", "standard", "standard"],
   dark: false,
   voice: false,
+  ...Object.fromEntries(
+    Object.entries(waitOptions).map(([key, [, value]]) => [key, value]),
+  ),
   size: "normal",
   font: "normal",
   side: "right",
@@ -38,11 +42,13 @@ export const LEVELS = [
 ];
 export const PRESETS = {
   normal: "普通の配牌",
+  waits: "三面待ちを練習",
   riichi: "リーチを練習",
   tanyao: "タンヤオを練習",
   yakuhai: "役牌を練習",
 };
 const PRESET_HANDS = {
+  waits: "m23456p123s789z11",
   riichi: "m123456p234s678z1",
   tanyao: "m23467p23455s346",
   yakuhai: "m23467p234s456z55",
@@ -286,6 +292,11 @@ class TrainingGame extends M.Game {
         const at = shan._pai.indexOf(t);
         if (at < 0) throw new Error("練習配牌が不正です");
         shan._pai.splice(at, 1);
+      }
+      // After the other three hands, draw a neutral tile for the three-way lesson.
+      if (this._preset === "waits") {
+        const [draw] = shan._pai.splice(shan._pai.indexOf("z7"), 1);
+        shan._pai.splice(shan._pai.length - 39, 0, draw);
       }
       shan._pai.push(...target.reverse());
       shan._baopai = [shan._pai[4]];
@@ -626,6 +637,9 @@ export class Session {
       session.settings.styles.length !== 3 ||
       !session.settings.styles.every((x) => Object.hasOwn(STYLES, x)) ||
       typeof session.settings.dark !== "boolean" ||
+      Object.keys(waitOptions).some(
+        (k) => typeof session.settings[k] !== "boolean",
+      ) ||
       typeof session.settings.voice !== "boolean" ||
       !["small", "normal", "large"].includes(session.settings.size) ||
       !["small", "normal", "large"].includes(session.settings.font) ||
