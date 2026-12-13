@@ -65,10 +65,10 @@ function boot() {
   return { session: new Session(), notice: "" };
 }
 export default function App() {
-  const sound = useSound();
   const ref = useRef(null);
   if (!ref.current) ref.current = boot();
   const session = ref.current.session;
+  const sound = useSound(session.settings);
   const [revision, setRevision] = useState(0),
     [selected, setSelected] = useState(null),
     [mode, setMode] = useState("manual"),
@@ -142,8 +142,9 @@ export default function App() {
   function updateSettings(change) {
     if (change.hints) setHintOpen(false);
     session.updateSettings(change);
-    if (change.waitVoice === false) sound.stopReading();
-    if (change.voice === false) sound.stopReading();
+    for (const field of ["voice", "waitVoice"]) {
+      if (field in change) sound.change(field, change[field]);
+    }
     if (change.voice === true) sound.test("voice");
     setRevision((n) => n + 1);
   }
@@ -329,7 +330,7 @@ export default function App() {
                         ? "この局の振り返り"
                         : "";
   return (
-    <ReadAloud.Provider value={session.settings.voice ? sound.read : null}>
+    <ReadAloud.Provider value={sound.settings.voice ? sound.read : null}>
       <div
         className="app"
         onClickCapture={(e) => {
@@ -685,7 +686,7 @@ export default function App() {
           {modal.type === "wait" && (
             <WaitLesson
               report={modal.report}
-              settings={session.settings}
+              settings={{ ...session.settings, waitVoice: sound.settings.waitVoice }}
               read={sound.read}
             />
           )}

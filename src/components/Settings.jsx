@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { songs } from "../game/sound.js";
+import { japaneseVoices } from "../game/speech.js";
 import { waitOptions } from "../game/waits.js";
 import Tile from "./Tile.jsx";
 import { LEVELS, PRESETS } from "../game/engine.js";
@@ -13,6 +16,19 @@ export default function Settings({
   length,
   setLength,
 }) {
+  const [voices, setVoices] = useState(japaneseVoices);
+  useEffect(() => {
+    const synth = window.speechSynthesis;
+    const update = () => setVoices(japaneseVoices());
+    synth?.addEventListener?.("voiceschanged", update);
+    update();
+    return () => synth?.removeEventListener?.("voiceschanged", update);
+  }, []);
+  const { speaker, rate, song } = sound.settings;
+  const missing =
+    speaker !== "clips" &&
+    speaker !== "auto" &&
+    !voices.some((v) => v.voiceURI === speaker);
   return (
     <div className="settings">
       <label>
@@ -92,7 +108,9 @@ export default function Settings({
             {label}
             <input
               type="checkbox"
-              checked={settings[key]}
+              checked={
+                key === "waitVoice" ? sound.settings.waitVoice : settings[key]
+              }
               disabled={key !== "coach" && !settings.coach}
               onChange={(e) => onChange({ [key]: e.target.checked })}
             />
@@ -111,7 +129,12 @@ export default function Settings({
             "牌を選ぶ音、捨てる音、リーチやあがりの合図",
             "効果音を試す",
           ],
-          ["bgm", "BGM", "ゆっくり流れるピアノ調の音楽", "BGMを最初から再生"],
+          [
+            "bgm",
+            "BGM",
+            "4曲から選べます。オンのまま曲を変えると、すぐに切り替わります。",
+            "BGMを最初から再生",
+          ],
           [
             "voice",
             "牌と解説の読み上げ",
@@ -119,7 +142,7 @@ export default function Settings({
             "読み上げを試す",
           ],
         ].map(([id, label, description, button]) => {
-          const enabled = id === "voice" ? settings.voice : sound.settings[id];
+          const enabled = sound.settings[id];
           return (
             <div className="sound-choice" key={id}>
               <label className="switch-label">
@@ -138,7 +161,69 @@ export default function Settings({
                   }
                 />
               </label>
-              {enabled && (
+              {id === "bgm" && (
+                <label>
+                  曲を選ぶ
+                  <select
+                    value={song}
+                    onChange={(e) => sound.change("song", e.target.value)}
+                  >
+                    {Object.entries(songs).map(([k, title]) => (
+                      <option key={k} value={k}>
+                        {title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {id === "voice" && (
+                <>
+                  <label>
+                    読み上げる声
+                    <select
+                      value={missing ? "auto" : speaker}
+                      onChange={(e) => sound.change("speaker", e.target.value)}
+                    >
+                      <option value="auto">
+                        自動 · 端末の日本語音声を優先
+                      </option>
+                      {voices.map((v, i) => (
+                        <option key={i} value={v.voiceURI}>
+                          {v.name}
+                        </option>
+                      ))}
+                      <option value="clips">従来の同梱音声</option>
+                    </select>
+                  </label>
+                  <label>
+                    端末の声の速さ
+                    <select
+                      value={rate}
+                      onChange={(e) =>
+                        sound.change("rate", Number(e.target.value))
+                      }
+                    >
+                      <option value="0.85">ゆっくり</option>
+                      <option value="1">ふつう</option>
+                      <option value="1.15">少し速く</option>
+                    </select>
+                  </label>
+                  <small>
+                    待ち方の解説は端末の日本語音声を使います。牌名と先生の解説には予備の同梱音声があります。
+                  </small>
+                  {!voices.length && (
+                    <small>
+                      選べる日本語の声が見つかりません。自動では端末に日本語での読み上げを依頼します。
+                    </small>
+                  )}
+                  {missing && (
+                    <small>
+                      以前選んだ声が見つからないため、自動で選びます。
+                    </small>
+                  )}
+                </>
+              )}
+              {(enabled || (id === "voice" && sound.settings.waitVoice)) && (
                 <button
                   type="button"
                   className="button full"
@@ -150,6 +235,17 @@ export default function Settings({
             </div>
           );
         })}
+        {sound.status && <small role="status">{sound.status}</small>}
+        {[
+          sound.settings.bgm,
+          sound.settings.sfx,
+          sound.settings.voice,
+          sound.settings.waitVoice,
+        ].some(Boolean) && (
+          <button type="button" className="button full" onClick={sound.recover}>
+            音が出ないとき · 再生し直す
+          </button>
+        )}
         {sound.error && <p role="alert">{sound.error}</p>}
         <small>
           オンにすると音が出ます。次回は最初の操作でBGMが始まります。聞こえないときは、試聴中に端末の音量とBluetoothの出力先をご確認ください。

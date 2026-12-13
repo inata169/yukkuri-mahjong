@@ -68,14 +68,14 @@ test("quick tile changes and mute invalidate stale speech failures", async (t) =
     },
   };
   const reader = createReader();
-  reader.read("東", assert.fail);
-  reader.read("中", assert.fail);
+  reader.read("東", assert.fail, { speaker: "clips" });
+  reader.read("中", assert.fail, { speaker: "clips" });
   await Promise.resolve();
   assert.equal(players.length, 2);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].text, "チュン");
   assert.equal(calls[0].voice.lang, "ja-JP");
-  reader.read("南", assert.fail);
+  reader.read("南", assert.fail, { speaker: "clips" });
   reader.stop();
   await Promise.resolve();
   assert.equal(calls.length, 1);
@@ -152,4 +152,113 @@ test("piano media file has a complete mono PCM header and audible, unclipped sam
   for (let i = 44; i < buf.length; i += 2)
     peak = Math.max(peak, Math.abs(buf.readInt16LE(i)));
   assert.ok(peak > 2000 && peak < 32767);
+});
+
+test("端末の日本語音声で解説を一続きに読み、指定した声と速さを使う", (t) => {
+  const old = globalThis.window;
+  t.after(() => {
+    if (old === undefined) delete globalThis.window;
+    else globalThis.window = old;
+  });
+  const utterances = [],
+    media = [];
+  const voices = [
+    { lang: "en-US" },
+    { lang: "ja-JP", voiceURI: "one", default: true },
+    { lang: "ja_JP", voiceURI: "two" },
+  ];
+  globalThis.window = {
+    Audio: class {
+      play() {
+        media.push(this.src);
+      }
+      pause() {}
+    },
+    SpeechSynthesisUtterance: class {
+      constructor(text) {
+        this.text = text;
+      }
+    },
+    speechSynthesis: {
+      getVoices: () => voices,
+      cancel() {},
+      speak(msg) {
+        utterances.push(msg);
+        msg.onstart();
+      },
+    },
+  };
+  const reader = createReader();
+  reader.read(
+    "東が第一候補です。赤5索を切る場合より受け入れが最大12枚多くなります。",
+    assert.fail,
+    { speaker: "two", rate: 0.85 },
+  );
+  assert.equal(utterances.length, 1);
+  assert.equal(
+    utterances[0].text,
+    "おすすめは、トンです。アカウーソーを切る場合より、受け入れが最大12枚多くなります。",
+  );
+  assert.equal(utterances[0].voice, voices[2]);
+  assert.equal(utterances[0].rate, 0.85);
+  reader.read("東", assert.fail);
+  assert.equal(utterances[1].voice, voices[1]);
+  utterances[0].onerror();
+  assert.equal(media.length, 0);
+  utterances[1].onerror();
+  assert.equal(media.length, 1);
+  reader.stop();
+});
+
+test("BGM4曲は異なる長さの無音でない波形", async () => {
+  const times = new Set();
+  for (const k of ["piano", "garden", "cafe", "stars"]) {
+    const pcm = new Int16Array(await pianoTrack(k).arrayBuffer(), 44);
+    times.add(pcm.length);
+    assert.ok(pcm.some((v) => Math.abs(v) > 2000));
+    assert.ok(pcm.every((v) => Math.abs(v) < 32000));
+  }
+  assert.equal(times.size, 4);
+});
+test("効果音もメディア再生し、曲変更・非表示・再開・オフに対応", async (t) => {
+  const old = globalThis.window;
+  t.after(() => {
+    if (old === undefined) delete globalThis.window;
+    else globalThis.window = old;
+  });
+  const players = [];
+  globalThis.window = {
+    Audio: class {
+      constructor(src) {
+        players.push(this);
+        this.src = src;
+        this.paused = true;
+      }
+      play() {
+        this.paused = false;
+        return Promise.resolve();
+      }
+      pause() {
+        this.paused = true;
+      }
+    },
+  };
+  const sound = createSound();
+  const on = { sfx: true, bgm: true, song: "stars" };
+  await sound.sync(on);
+  await sound.cue({ select: true });
+  const [song, effect] = players;
+  assert.equal(song.loop, true);
+  assert.equal(effect.paused, false);
+  assert.match(effect.src, /^blob:/);
+  sound.hide();
+  assert.ok(song.paused && effect.paused);
+  await sound.sync({ ...on, song: "garden" });
+  assert.ok(song.paused && !players[2].paused);
+  await sound.cue({ hule: true });
+  assert.equal(effect.paused, false);
+  await sound.sync({ sfx: false, bgm: false });
+  sound.cue({ select: true });
+  assert.ok(players.every((p) => p.paused));
+  sound.close();
 });
