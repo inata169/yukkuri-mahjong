@@ -1,3 +1,4 @@
+import Tile from "./Tile.jsx";
 import { LEVELS, PRESETS } from "../game/engine.js";
 import { STYLES, CPU_TYPES } from "../game/strategy.js";
 export default function Settings({
@@ -68,6 +69,12 @@ export default function Settings({
             </select>
           </label>
         ))}
+        <div className="size-demo" aria-label="牌の見本">
+          <small>大きさの見本</small>
+          {["m5", "p2", "s7", "z1"].map((p) => (
+            <Tile key={p} p={p} />
+          ))}
+        </div>
         <label className="switch-label">
           ダークモード
           <input
@@ -80,35 +87,55 @@ export default function Settings({
       <fieldset className="sound-settings">
         <legend>音の設定</legend>
         {[
-          ["sfx", "効果音", "牌を選ぶ音、捨てる音、リーチやあがりの合図"],
-          ["bgm", "BGM", "ゆっくり流れるピアノ調の音楽"],
-        ].map(([id, label, description]) => (
-          <label className="switch-label" key={id}>
-            <span>
-              {label}
-              <small>{description}</small>
-            </span>
-            <input
-              type="checkbox"
-              aria-label={label}
-              checked={sound.settings[id]}
-              onChange={(e) => sound.change(id, e.target.checked)}
-            />
-          </label>
-        ))}
-        <small>
-          効果音とBGMはこの端末に保存します。開き直したときは最初の操作で音が出ます。
-        </small>
+          [
+            "sfx",
+            "効果音",
+            "牌を選ぶ音、捨てる音、リーチやあがりの合図",
+            "効果音を試す",
+          ],
+          ["bgm", "BGM", "ゆっくり流れるピアノ調の音楽", "BGMを最初から再生"],
+          [
+            "voice",
+            "牌と解説の読み上げ",
+            "手牌を選ぶと牌名を読みます。解説は「先生のひとこと」の「読み上げる」を押してください。",
+            "読み上げを試す",
+          ],
+        ].map(([id, label, description, button]) => {
+          const enabled = id === "voice" ? settings.voice : sound.settings[id];
+          return (
+            <div className="sound-choice" key={id}>
+              <label className="switch-label">
+                <span>
+                  {label}
+                  <small>{description}</small>
+                </span>
+                <input
+                  type="checkbox"
+                  aria-label={label}
+                  checked={enabled}
+                  onChange={(e) =>
+                    id === "voice"
+                      ? onChange({ voice: e.target.checked })
+                      : sound.change(id, e.target.checked)
+                  }
+                />
+              </label>
+              {enabled && (
+                <button
+                  type="button"
+                  className="button full"
+                  onClick={() => sound.test(id)}
+                >
+                  {button}
+                </button>
+              )}
+            </div>
+          );
+        })}
         {sound.error && <p role="alert">{sound.error}</p>}
-        <label className="switch-label">
-          牌の読み上げ・解説の音声ボタン
-          <input
-            type="checkbox"
-            checked={settings.voice}
-            disabled={!window.speechSynthesis}
-            onChange={(e) => onChange({ voice: e.target.checked })}
-          />
-        </label>
+        <small>
+          オンにすると音が出ます。次回は最初の操作でBGMが始まります。聞こえないときは、試聴中に端末の音量とBluetoothの出力先をご確認ください。
+        </small>
       </fieldset>
       {settings.cpu === "improved" && (
         <fieldset>

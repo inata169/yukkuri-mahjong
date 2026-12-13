@@ -6,7 +6,6 @@ import Defense from "./Defense.jsx";
 import { position } from "../game/simulation.js";
 import ComparePicker from "./ComparePicker.jsx";
 import { uniqueCuts, suggestedCuts } from "../game/picks.js";
-import { speak } from "../game/speech.js";
 import { points, explain, defense } from "../game/teacher.js";
 import Tile from "./Tile.jsx";
 import { tileName } from "../game/tiles.js";
@@ -104,7 +103,7 @@ export default function DiscardHints({
         {voice && (
           <button
             className="text-button"
-            onClick={() => speak(explain(hint.ranked, current))}
+            onClick={() => voice(explain(hint.ranked, current))}
           >
             読み上げる
           </button>

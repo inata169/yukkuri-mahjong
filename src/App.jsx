@@ -1,4 +1,4 @@
-import useSound from "./components/useSound.js";
+import useSound, { ReadAloud } from "./components/useSound.js";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
   Settings2,
@@ -122,7 +122,8 @@ export default function App() {
   function updateSettings(change) {
     if (change.hints) setHintOpen(false);
     session.updateSettings(change);
-    if (change.voice === false) window.speechSynthesis?.cancel();
+    if (change.voice === false) sound.stopReading();
+    if (change.voice === true) sound.test("voice");
     setRevision((n) => n + 1);
   }
   useEffect(() => {
@@ -307,10 +308,11 @@ export default function App() {
                         ? "この局の振り返り"
                         : "";
   return (
+    <ReadAloud.Provider value={session.settings.voice ? sound.read : null}>
     <div
       className="app"
       onClickCapture={(e) => {
-        sound.unlock();
+        if (!e.target.closest(".sound-settings")) sound.unlock();
         if (
           e.target.closest(
             ".your-hand button, .pick-list button, .discard-option",
@@ -364,6 +366,12 @@ export default function App() {
           </button>
         </nav>
       </header>
+      {!modal && sound.error && (
+        <div className="notice" role="alert">
+          <span>{sound.error}</span>
+          <button onClick={sound.dismiss}>閉じる</button>
+        </div>
+      )}
       {notice ? (
         <div className="notice" role="status">
           <span>{notice}</span>
@@ -764,5 +772,6 @@ export default function App() {
         </Modal>
       ) : null}
     </div>
+    </ReadAloud.Provider>
   );
 }
