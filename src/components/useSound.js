@@ -40,12 +40,13 @@ export default function useSound(initial) {
   function unlock() {
     if (
       document.hidden ||
-      quiet.current ||
       (!current.current.sfx && !current.current.bgm && !audio.current)
     )
       return;
+    // Remember new requests even when the voice is temporarily playing alone.
+    active.current = true;
+    if (quiet.current) return;
     try {
-      active.current = true;
       audio.current ??= createSound();
       audio.current.sync(current.current)?.catch(failed);
     } catch (e) {
