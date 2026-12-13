@@ -2606,3 +2606,8 @@ select {
 .coach-groups>span>span {display:flex;align-items:center}
 .coach-groups .tile {width:23px;height:32px}
 .coach-new {outline:3px solid #d78612;border-radius:4px;z-index:1}
+.guard-pair { display:inline-flex; gap:2px;vertical-align:middle; margin:3px 4px 3px 0 }
+.guard-pair .tile { width:24px;height:33px }
+.guard-lesson { line-height:1.65; margin:9px 0; padding:9px 10px; border-left:3px solid #479e88; background:#489e8810; overflow-wrap:anywhere }
+.guard-focus .risk-person {border-top:1px solid var(--border);padding:9px 0}
+.guard-focus summary {min-height:44px; cursor:pointer}

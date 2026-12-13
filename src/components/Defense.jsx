@@ -1,9 +1,15 @@
+import {
+  SelectedGuard,
+  SeatLesson,
+  SujiExample,
+  WallLesson,
+} from "./GuardLesson.jsx";
 import DealInHelp from "./DealInHelp.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Shield, ChevronDown } from "lucide-react";
 import SimulationWorker from "../game/simulation.worker.js?worker&inline";
 import { position } from "../game/simulation.js";
-import { defenseGuide, safetyReason, shapeClue } from "../game/defense.js";
+import { defenseGuide, shapeClue, sequenceRoutes } from "../game/defense.js";
 import { WINDS, tileName } from "../game/tiles.js";
 import Tile from "./Tile.jsx";
 
@@ -22,7 +28,10 @@ function TileRisk({ player, cut, guide, row, done }) {
           guide.rows.some((c) => c.risk < cut.risk)
         ? "care"
         : "unknown";
-  const reason = shapeClue(cut.p, guide.seen);
+  const reason =
+    !certain &&
+    !sequenceRoutes(cut.p, guide.seen).some((r) => r.walls.length) &&
+    shapeClue(cut.p, guide.seen);
   const label = certain
     ? "全員に通る"
     : cut.safe.length
@@ -58,6 +67,7 @@ function TileRisk({ player, cut, guide, row, done }) {
           )
         )}
         {reason && <p>{reason}</p>}
+        {!certain && <WallLesson player={player} p={cut.p} seen={guide.seen} />}
         {guide.seats.map((i) => {
           const seat = row?.seats[i],
             safe = cut.safe.includes(i);
@@ -75,7 +85,12 @@ function TileRisk({ player, cut, guide, row, done }) {
                       : "0回"
                     : "未確認"}
               </b>
-              <p>{safetyReason(player, i, cut.p)}</p>
+              <SeatLesson
+                player={player}
+                seat={i}
+                p={cut.p}
+                seen={guide.seen}
+              />
               {!safe && seat && <small>95%区間　{range(seat)}</small>}
             </div>
           );
@@ -103,7 +118,7 @@ function TileRisk({ player, cut, guide, row, done }) {
   );
 }
 
-export default function Defense({ player, cuts }) {
+export default function Defense({ player, cuts, selected }) {
   const guide = defenseGuide(player, cuts);
   const [data, setData] = useState(null),
     [running, setRunning] = useState(false),
@@ -201,6 +216,11 @@ export default function Defense({ player, cuts }) {
               </div>
             </div>
           )}
+          {selected ? (
+            <SelectedGuard player={player} guide={guide} p={selected} />
+          ) : (
+            <p>手牌を1枚選ぶと、その牌の守り方を確認できます。</p>
+          )}
           <DealInHelp />
           <h3>この1枚でロンされる確率</h3>
           <p>
@@ -271,8 +291,9 @@ export default function Defense({ player, cuts }) {
             </p>
             <p>
               ②
-              なければ、3つ離れた数字の捨て牌（スジ）や、4枚見える牌（壁）を確認します。消せる待ち方は一部だけです。
+              次に、相手の捨て牌（スジ）や4枚見える牌（壁）から、どんな待ち方ならロンされないかを考えます。
             </p>
+            <SujiExample />
             <p>
               ③
               順位と残り枚数を見て、攻めるか守るかを決めます。下の「じっくり解析」で「押す・降りる」を比べられます。

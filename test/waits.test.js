@@ -6,7 +6,7 @@ import { waitReport } from "../src/game/waits.js";
 function player(s) {
   const p = new Session({}, "waits").me;
   p.model.shoupai[0] = M.Shoupai.fromString(s);
-  p.shan._baopai = ["z7"];
+  p.shan.baopai = ["z7"];
   return p;
 }
 

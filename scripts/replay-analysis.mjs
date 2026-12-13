@@ -25,7 +25,7 @@ assert.ok(
   legacy
     ? ["0.6.0", "0.6.1"].includes(data.appVersion)
     : data.version === analysisVersion &&
-        ["0.7.0", "0.8.0", "0.9.0", "0.9.1", "0.9.2", "0.9.3", "0.9.4", "0.9.5", pkg.version].includes(data.appVersion),
+        ["0.7.0", "0.8.0", "0.9.0", "0.9.1", "0.9.2", "0.9.3", "0.9.4", "0.9.5", "0.10.0", pkg.version].includes(data.appVersion),
   "アプリまたは解析の版が異なります",
 );
 assert.ok(
