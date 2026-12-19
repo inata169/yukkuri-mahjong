@@ -1,5 +1,5 @@
 import Tile from "./Tile.jsx";
-import { WINDS, handTiles, parseTiles } from "../game/tiles.js";
+import { WINDS, handTiles, meldName, parseTiles } from "../game/tiles.js";
 import { Eye } from "lucide-react";
 
 export function PlayerDetail({ session, seat }) {
@@ -54,88 +54,99 @@ export function Melds({ hand }) {
     </div>
   );
 }
-function Opponent({ session, seat, position, onInspect }) {
+function Seat({ session, seat, position, onInspect, children }) {
   const m = session.game.model,
-    h = m.shoupai[seat],
-    id = m.player_id[seat];
-  const active = m.lunban === seat && !session.roundEnd;
-  const tiles = handTiles(h),
-    count = tiles.length;
+    id = m.player_id[seat],
+    hand = m.shoupai[seat],
+    river = m.he[seat]._pai,
+    active = m.lunban === seat && !session.roundEnd;
+  const show = session.settings.reveal;
+  const name = m.player[id];
+  const own = id === 0;
   return (
-    <div className={`opponent opponent-${position} ${active ? "active" : ""}`}>
-      <button
-        className="player-name"
-        onClick={() => onInspect(seat)}
-        aria-label={`${m.player[id]}の牌を確認`}
-      >
-        <b>{WINDS[seat]}</b>
-        <span>
-          {m.player[id]}
-          <small>
-            {m.defen[id].toLocaleString()}点 {h.lizhi ? "・リーチ" : ""}
-          </small>
-        </span>
-      </button>
-      <div
-        className={`opponent-hand ${session.settings.reveal ? "revealed" : ""}`}
-        aria-label={session.settings.reveal ? "公開手牌" : "伏せた手牌"}
-      >
-        {(session.settings.reveal ? tiles : Array(count).fill("_")).map(
-          (p, i) => (
-            <Tile p={p} small key={i} />
-          ),
-        )}
+    <div className={`seat seat-${position}${active ? " active" : ""}`}>
+      <div className="seat-info">
+        <button
+          className="player-name"
+          onClick={() => onInspect(seat)}
+          aria-label={`${name}の牌を確認、${WINDS[seat]}家、${m.defen[id].toLocaleString()}点${hand.lizhi ? "、リーチ" : ""}`}
+        >
+          {!own && <span aria-hidden="true" className={`portrait portrait-${id}`} />}
+          <span className="nameplate">
+            <b>{WINDS[seat]}</b>
+            <span className="name">{name}</span>
+            <strong>{m.defen[id].toLocaleString()}</strong>
+            {hand.lizhi && <span className="riichi">リーチ</span>}
+          </span>
+        </button>
+        {children}
       </div>
-      <Melds hand={h} />
+      {!own && (
+        <div className="rack">
+          <div
+            className={`opponent-hand${show ? " revealed" : ""}`}
+            aria-label={show ? "公開手牌" : "伏せた手牌"}
+          >
+            {handTiles(hand).map((p, i) => (
+              <Tile p={show ? p : "_"} small key={i} />
+            ))}
+          </div>
+          <Melds hand={hand} />
+        </div>
+      )}
       <button
         className="river"
+        hidden={river.length === 0}
         onClick={() => onInspect(seat)}
-        aria-label={`${m.player[id]}の捨て牌を拡大`}
+        aria-label={`${own ? "自分" : name}の捨て牌を拡大`}
       >
-        {m.he[seat]._pai.map((p, i) => (
+        {river.map((p, i) => (
           <Tile
             p={p}
             small
             key={i}
-            className={`${p.includes("*") ? "riichi-tile" : ""} ${/[+=-]$/.test(p) ? "called-tile" : ""}`}
+            className={[
+              p.includes("*") && "riichi-tile",
+              /[+=-]$/.test(p) && "called-tile",
+              active && i === river.length - 1 && session.game._status === "dapai" && "last-discard",
+            ].filter(Boolean).join(" ")}
           />
         ))}
-        {!m.he[seat]._pai.length ? (
-          <span className="river-empty">捨て牌</span>
-        ) : null}
       </button>
     </div>
   );
 }
-export default function Table({ session, onInspect }) {
-  const m = session.game.model,
-    l = session.seat,
-    me = m.shoupai[l];
+
+function declaration(event) {
+  if (event.hule) return event.hule.baojia == null ? "ツモ" : "ロン";
+  if (event.pingju) return "流局";
+  if (event.gang) return "カン";
+  if (event.fulou) return meldName(event.fulou.m);
+  if (event.dapai?.p?.endsWith("*")) return "リーチ";
+  return null;
+}
+
+export default function Table({ session, onInspect, turn }) {
+  const m = session.game.model, l = session.seat;
+  const call = declaration(session.game._event);
   return (
     <section className="table" aria-label="麻雀卓">
-      <Opponent
-        session={session}
-        seat={(l + 2) % 4}
-        position="top"
-        onInspect={onInspect}
-      />
-      <Opponent
-        session={session}
-        seat={(l + 3) % 4}
-        position="left"
-        onInspect={onInspect}
-      />
+      {[["top", 2], ["left", 3], ["right", 1]].map(([position, offset]) => (
+        <Seat
+          key={position}
+          position={position}
+          seat={(l + offset) % 4}
+          session={session}
+          onInspect={onInspect}
+        />
+      ))}
       <div className="table-center">
         <span className="round-label">
-          {WINDS[m.zhuangfeng]}
-          {m.jushu + 1}局
+          {WINDS[m.zhuangfeng]}{m.jushu + 1}局
+          {call && <span className="declaration" key={call}>{call}</span>}
         </span>
-        <strong>
-          残り <b>{m.shan.paishu}</b> 枚
-        </strong>
-        <span>
-          {m.changbang}本場 · 供託 {m.lizhibang}本
-        </span>
+        <strong>残り <b>{m.shan.paishu}</b> 枚</strong>
+        <span>{m.changbang}本場　供託 {m.lizhibang}本</span>
         <div className="dora">
           <small>ドラ表示牌</small>
           <div>
@@ -144,43 +155,13 @@ export default function Table({ session, onInspect }) {
             ))}
           </div>
         </div>
-        {session.settings.reveal || session.settings.wall ? (
-          <span className="training-indicator">
-            <Eye size={13} /> 公開練習中
-          </span>
-        ) : null}
+        {(session.settings.reveal || session.settings.wall) && (
+          <span className="training-indicator"><Eye size={13} /> 公開練習中</span>
+        )}
       </div>
-      <Opponent
-        session={session}
-        seat={(l + 1) % 4}
-        position="right"
-        onInspect={onInspect}
-      />
-      <div className="your-river">
-        <button className="player-name" onClick={() => onInspect(l)}>
-          <b>{WINDS[l]}</b>
-          <span>
-            あなた
-            <small>
-              {m.defen[0].toLocaleString()}点 {me.lizhi ? "・リーチ" : ""}
-            </small>
-          </span>
-        </button>
-        <button
-          className="river"
-          onClick={() => onInspect(l)}
-          aria-label="自分の捨て牌を拡大"
-        >
-          {m.he[l]._pai.map((p, i) => (
-            <Tile
-              p={p}
-              small
-              key={i}
-              className={`${p.includes("*") ? "riichi-tile" : ""} ${/[+=-]$/.test(p) ? "called-tile" : ""}`}
-            />
-          ))}
-        </button>
-      </div>
+      <Seat session={session} seat={l} position="bottom" onInspect={onInspect}>
+        {!session.roundEnd && turn && <span className="turn-label">{turn}</span>}
+      </Seat>
     </section>
   );
 }

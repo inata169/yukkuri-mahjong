@@ -3,11 +3,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8").replaceAll("\r\n", "\n");
 const data = (p, mime) =>
   `data:${mime};base64,${fs.readFileSync(path.join(root, p)).toString("base64")}`;
 let html = read("docs/index.html");
 html = html.replace(/^[ \t]*<link rel="(manifest|apple-touch-icon)"[^>]*>\n/gm, "");
+html = html.replace(/<link rel="icon"[^>]*>/, () =>
+  `<link rel="icon" href="${data("public/icon-192.png", "image/png")}">`,
+);
 html = html.replace(/<link\b[^>]*href="\.\/fonts\/font\.css"[^>]*>/, () => {
   let css = read("public/fonts/font.css");
   css = css.replace(
@@ -18,7 +21,13 @@ html = html.replace(/<link\b[^>]*href="\.\/fonts\/font\.css"[^>]*>/, () => {
 });
 html = html.replace(
   /<link rel="stylesheet"[^>]*href="\.\/([^\"]+)"[^>]*>/g,
-  (_, file) => `<style>${read("docs/" + file)}</style>`,
+  (_, file) => {
+    const css = read("docs/" + file).replace(
+      /url\(["']?([^"')]+\.webp)["']?\)/g,
+      (_, src) => `url("${data(path.join("docs", path.dirname(file), src), "image/webp")}")`,
+    );
+    return `<style>${css}</style>`;
+  },
 );
 const tiles = Object.fromEntries(
   fs

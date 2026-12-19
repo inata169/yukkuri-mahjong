@@ -6,17 +6,10 @@ import {
 } from "./components/WaitCoach.jsx";
 import useSound, { ReadAloud } from "./components/useSound.js";
 import { useState, useRef, useEffect, useMemo } from "react";
-import {
-  Settings2,
-  BookOpen,
-  RotateCcw,
-  Copy,
-  Check,
-  Eye,
-  Download,
-  ChevronDown,
-} from "lucide-react";
-import { Session, DEFAULT_SETTINGS, M } from "./game/engine.js";
+import { Copy, Check, Download } from "lucide-react";
+import { Session, M } from "./game/engine.js";
+import Header from "./components/Header.jsx";
+import SoundSettings from "./components/SoundSettings.jsx";
 import { advice } from "./game/advice.js";
 import { tileName, handTiles } from "./game/tiles.js";
 import Table, { PlayerDetail, Melds } from "./components/Table.jsx";
@@ -35,6 +28,19 @@ import { archive, record } from "./game/records.js";
 import Comparison from "./components/Comparison.jsx";
 
 const SAVE_KEY = "yukkuri-mahjong-session-v1";
+const modalTitles = {
+  sound: "音の設定",
+  tutor: "麻雀の家庭教師",
+  records: "対局成績",
+  settings: "練習設定",
+  comparison: "CPUの自動対戦・比較",
+  guide: "役の手引き",
+  prompt: "AIに相談する文章",
+  why: "あがるための条件",
+  wall: "山の残り牌",
+  review: "この局の振り返り",
+  wait: "待ち方アシスタント",
+};
 function boot() {
   let saved;
   try {
@@ -226,6 +232,7 @@ export default function App() {
   }
   function newGame() {
     ref.current.session = new Session({ ...session.settings, length }, preset);
+    sound.cue({ qipai: true });
     setMode("manual");
     setPreset("normal");
     setPaused(false);
@@ -247,6 +254,7 @@ export default function App() {
   }
   function replay() {
     session.replay();
+    sound.cue({ qipai: true });
     setMode("manual");
     setPaused(false);
     setModal(null);
@@ -307,28 +315,6 @@ export default function App() {
   const g = session.game,
     m = g.model,
     end = g._event;
-  const title =
-    modal?.type === "tutor"
-      ? "麻雀の家庭教師"
-      : modal?.type === "records"
-        ? "対局成績"
-        : modal?.type === "settings"
-          ? "練習設定"
-          : modal?.type === "comparison"
-            ? "CPUの自動対戦・比較"
-            : modal?.type === "guide"
-              ? "役の手引き"
-              : modal?.type === "prompt"
-                ? "AIに相談する文章"
-                : modal?.type === "why"
-                  ? "あがるための条件"
-                  : modal?.type === "player"
-                    ? `${m.player[m.player_id[modal.seat]]}の牌`
-                    : modal?.type === "wall"
-                      ? "山の残り牌"
-                      : modal?.type === "review"
-                        ? "この局の振り返り"
-                        : "";
   return (
     <ReadAloud.Provider value={sound.settings.voice ? sound.read : null}>
       <div
@@ -341,53 +327,13 @@ export default function App() {
             )
           )
             sound.cue({ select: true });
+          else if (e.target.closest(".app-header button, .hint-button, .learning button, .player-name"))
+            sound.cue({ confirm: true });
         }}
         data-size={session.settings.size}
         data-side={session.settings.side}
       >
-      <header className="app-header">
-        <div className="brand">
-          <span className="brand-tile">發</span>
-          <div>
-            <h1>ゆっくり麻雀</h1>
-            <p>一手ずつ、分かる練習。 v{__VERSION__}</p>
-          </div>
-        </div>
-        <nav aria-label="メニュー">
-          <button
-            className="header-button"
-            onClick={() => setModal({ type: "tutor" })}
-          >
-            家庭教師
-          </button>
-          <button
-            className="header-button"
-            onClick={() => setModal({ type: "records" })}
-          >
-            成績
-          </button>
-          <button
-            className="header-button"
-            onClick={() => setModal({ type: "comparison" })}
-          >
-            CPU比較
-          </button>
-          <button
-            className="header-button"
-            onClick={() => setModal({ type: "guide" })}
-          >
-            <BookOpen size={19} />
-            <span>役の手引き</span>
-          </button>
-          <button
-            className="header-button"
-            onClick={() => setModal({ type: "settings" })}
-          >
-            <Settings2 size={20} />
-            <span>練習設定</span>
-          </button>
-        </nav>
-      </header>
+      <Header audio={sound.settings} open={setModal} />
       {!modal && sound.error && (
         <div className="notice" role="alert">
           <span>{sound.error}</span>
@@ -408,6 +354,11 @@ export default function App() {
             <div className="table-shell">
               <Table
                 session={session}
+                turn={
+                  paused ? "一時停止" :
+                  mode === "auto" ? "自動観戦" :
+                  actions.length ? "あなたの番" : null
+                }
                 onInspect={(seat) => setModal({ type: "player", seat })}
               />
               <Hand
@@ -437,7 +388,7 @@ export default function App() {
                 status={
                   paused
                     ? "一時停止中です。手動でも操作できます。"
-                    : session.status()
+                    : session.status().replace(/^あなたの番です。/, "")
                 }
               >
                 {waits && (
@@ -557,54 +508,6 @@ export default function App() {
               </div>
             </section>
           ) : null}
-          <div className="quick-bar">
-            <button
-              className="text-button"
-              onClick={() => setModal({ type: "settings" })}
-            >
-              <Settings2 size={17} />
-              練習設定
-              <ChevronDown size={15} />
-            </button>
-            <label>
-              ヒント
-              <select
-                aria-label="ヒント設定"
-                value={session.settings.hints}
-                onChange={(e) => updateSettings({ hints: e.target.value })}
-              >
-                <option value="ask">聞いたときだけ</option>
-                <option value="always">いつも表示</option>
-                <option value="off">なし</option>
-              </select>
-            </label>
-            <label className="quick-toggle">
-              手牌公開
-              <input
-                aria-label="相手の手牌を公開"
-                type="checkbox"
-                checked={session.settings.reveal}
-                onChange={(e) => updateSettings({ reveal: e.target.checked })}
-              />
-            </label>
-            {session.settings.wall ? (
-              <button
-                className="text-button"
-                onClick={() => setModal({ type: "wall" })}
-              >
-                <Eye size={17} />
-                山を見る
-              </button>
-            ) : null}
-            <button
-              className="text-button"
-              onClick={undo}
-              disabled={!session.history.length}
-            >
-              <RotateCcw size={17} />
-              戻す
-            </button>
-          </div>
         </div>
         <Learning
           session={session}
@@ -634,11 +537,12 @@ export default function App() {
             step();
           }}
           onUndo={undo}
-          onSettings={() => setModal({ type: "settings" })}
+          onSettings={updateSettings}
+          onWall={() => setModal({ type: "wall" })}
         />
       </main>
       <footer className="app-footer">
-        <span>牌や捨て牌を押すと、拡大して確認できます。</span>
+        <span>v{__VERSION__}　制限時間なし · この端末に自動保存</span>
         <div>
           <button className="text-button" onClick={download}>
             <Download size={15} />
@@ -674,7 +578,9 @@ export default function App() {
       </footer>
       {modal ? (
         <Modal
-          title={modal.type === "wait" ? "待ち方アシスタント" : title}
+          title={modal.type === "player"
+            ? `${m.player[m.player_id[modal.seat]]}の牌`
+            : modalTitles[modal.type]}
           onClose={() => {
             if (modal.type === "wait") {
               rememberWait(modal.report.kind);
@@ -713,6 +619,9 @@ export default function App() {
               setLength={setLength}
             />
           ) : null}
+          {modal.type === "sound" && (
+            <SoundSettings sound={sound} onChange={updateSettings} />
+          )}
           {modal.type === "guide" ? <Guide /> : null}
           {modal.type === "player" ? (
             <PlayerDetail session={session} seat={modal.seat} />

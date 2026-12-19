@@ -1,0 +1,378 @@
+:root {
+  --sky: clamp(136px, min(15vw, 19svh), 212px);
+  --serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Sans JP", serif;
+  --gold: #ffdb8c;
+  --night: #0b1d44;
+  --green: #00685c;
+  --deep: #064b43;
+  --yellow: #ffcc68;
+  --border: #dbd3c6;
+  --surface: #fffaf1;
+  --ink: #28211d;
+  color: var(--ink);
+  background: var(--night);
+}
+:root[data-theme="dark"] {
+  --surface: #182836;
+  --ink: #f3f7ff;
+}
+body {
+  background: linear-gradient(var(--night), #07152d);
+  min-height: 100svh;
+}
+body::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 0 auto;
+  height: calc(var(--sky) + 28px);
+  background: linear-gradient(transparent 79%, var(--night)),
+    url("./art/scenery.webp") center 80% / 100% 213% no-repeat;
+}
+.app {
+  position: relative;
+  width: min(100%, 1600px);
+  margin-inline: auto;
+  padding-inline: clamp(12px, 1.5vw, 26px);
+}
+.app-header {
+  height: var(--sky);
+  display: flex;
+  align-items: start;
+  justify-content: center;
+  color: white;
+  gap: clamp(16px, 2vw, 40px);
+  padding-top: clamp(8px, 1.2svh, 14px);
+  font-weight: 700;
+  text-shadow: 0 2px 5px #091334;
+}
+.brand, .app-header nav, .header-button, .audio-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.brand {
+  gap: .26em;
+  font: bold clamp(31px, 3.35vw, 54px)/1.3 var(--serif);
+  text-shadow: 0 2px 3px #091334, 0 4px 16px #030419;
+  white-space: nowrap;
+}
+.brand h1 {
+  font: inherit;
+  -webkit-text-stroke: .018em;
+  letter-spacing: .03em;
+}
+.brand .tile {
+  width: .91em;
+  height: 1.16em;
+  padding: .07em;
+  background: linear-gradient(#fffcf6, #fff5e4);
+  box-shadow: 0 2px #d6c3a0, 0 4px #a77527, 0 7px 8px #0007;
+  transform: rotate(-14deg);
+}
+.brand .blossom {
+  font-size: .66em;
+  align-self: start;
+  margin-left: -.35em;
+  color: #ffacc7;
+}
+.header-button, .audio-button {
+  background: transparent;
+  color: #fff;
+  border: 0;
+  padding: 0;
+  text-shadow: inherit;
+  transition: color .15s, background .15s;
+}
+.header-button {
+  position: relative;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 48px;
+  padding-inline: clamp(14px, 1.65vw, 27px);
+  font-size: clamp(.875rem, 1.14vw, 1.15rem);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.header-button + .header-button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 80%;
+  width: 1px;
+  background: linear-gradient(transparent, #ece9fcbf 20% 80%, transparent);
+}
+.header-button svg {
+  width: clamp(22px, 2.1vw, 34px);
+  height: auto;
+  filter: drop-shadow(0 1px 3px #091334);
+}
+.audio-button {
+  width: 44px;
+  height: 44px;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: #0c1a4f9e;
+}
+.app-header button:hover {
+  color: var(--gold);
+}
+.game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 25vw, 385px);
+  gap: clamp(12px, 1.1vw, 20px);
+  align-items: start;
+}
+.play-area {
+  min-width: 0;
+  container-type: inline-size;
+}
+.learning {
+  --space: clamp(10px, 1.75svh, 18px);
+  --pad: clamp(16px, 1.6vw, 26px);
+  --row: clamp(44px, 5.35svh, 54px);
+  position: relative;
+  min-width: 0;
+  background: #fff3e1 url("./art/paper.webp") 10% center / 132% 100% no-repeat;
+  border: 2px solid #efcb94;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 3px #ffffff90, inset 0 0 19px #97501b25, 0 6px 18px #020c22aa;
+  padding: var(--pad) var(--pad) max(15%, calc(var(--pad) * 2));
+  font-weight: 700;
+}
+.learning h2, .learning h3, .modal > header h2, .result-panel h2 {
+  font: 700 clamp(1.35rem, 1.9vw, 1.85rem)/1.32 var(--serif);
+  padding-left: .65em;
+  position: relative;
+  -webkit-text-stroke: .014em;
+}
+.learning h3 {
+  font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+}
+.learning h2::before, .learning h3::before, .modal h2::before, .result-panel h2::before {
+  content: "";
+  position: absolute;
+  inset: .15em auto .15em 0;
+  width: 5px;
+  background: linear-gradient(#c48831, #edbd68);
+  border-radius: 3px;
+}
+.learning label {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  min-height: 44px;
+}
+.learning .level {
+  margin: var(--space) 0 calc(.72 * var(--space));
+}
+.learning label > :last-child {
+  margin-left: auto;
+}
+.learning select {
+  padding: 6px 9px;
+  max-width: 65%;
+  min-height: 36px;
+  font-size: .88rem;
+  text-overflow: ellipsis;
+  background: #fffaf0b8;
+  border-color: #b09a7f;
+  color: var(--ink);
+  cursor: pointer;
+}
+.learning-buttons, .playback, .quick-bar {
+  display: grid;
+  gap: clamp(8px, 1.25svh, 14px);
+}
+.playback-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.learning .button {
+  font-size: clamp(.93rem, 1.18vw, 1.15rem);
+  border-color: #9f886d;
+  color: var(--ink);
+  min-height: var(--row);
+  padding: 6px;
+  background: linear-gradient(#fff9ee, #f5e4ce);
+  box-shadow: inset 0 1px 2px #fffd, 0 2px 3px #5b3c2333;
+  transition: transform .15s, box-shadow .15s;
+}
+.learning .button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 2px #fffd, 0 3px 6px #5b3c2333;
+  background: linear-gradient(white, #f9edd9);
+}
+.learning .button:active:not(:disabled) { transform: translateY(1px) }
+.learning-buttons .button {
+  justify-content: start;
+  padding-left: 10%;
+  gap: 1em;
+}
+.learning .button svg, .learning label svg {
+  width: 1.35em;
+  height: 1.35em;
+  opacity: .88;
+}
+.learning .playback-row .button {
+  font-size: clamp(.81rem, 1.05vw, 1rem);
+  gap: 5px;
+  padding-inline: 1px;
+}
+.learning .playback .watch {
+  background: linear-gradient(#08766b, #004840);
+  color: #fff;
+  border: 1px solid #073f3c;
+  box-shadow: inset 0 1px 2px #fffb, 0 3px 4px #5b3c2333;
+}
+.learning .playback .watch:hover { background: linear-gradient(#0a8978, #00564a) }
+.learning .button:disabled { opacity: .62 }
+.quick-toggle input { margin-right: 0; background: #b7ac9e }
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1;
+  margin-block: var(--space);
+  color: #d46965;
+}
+.divider::before, .divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #b49872aa;
+}
+[data-theme="dark"] .learning {
+  background: linear-gradient(#132a3de8 70%, #14263bc7), url("./art/paper.webp") 10% center / 132% 100%;
+  border-color: #938563;
+  box-shadow: 0 5px 18px #0006, inset 0 0 0 3px #eee1;
+}
+[data-theme="dark"] .learning :is(select, .button:not(.watch)) {
+  background: #203b4d;
+  border-color: #6c8191;
+  box-shadow: 0 2px 3px #0003;
+}
+.app-footer, .app-footer .text-button, .app-footer a {
+  color: #d3dced;
+}
+.app-footer .text-button:hover:not(:disabled), .app-footer a:hover {
+  color: var(--gold);
+}
+.app-footer > div { flex-wrap: wrap }
+.modal {
+  background: var(--surface);
+  border-color: #bfa982;
+  animation: open-sheet .18s ease-out;
+}
+.modal::backdrop { background: #020a23b0; backdrop-filter: blur(6px) }
+.modal > header {
+  background: #fff4e2;
+  border-color: var(--border);
+}
+.modal > header h2 { font-size: 1.35rem }
+.modal > header button { background: #b59c7630 }
+.modal .settings > fieldset, .result-panel { background: var(--surface); border-color: var(--border) }
+.result-panel {
+  border: 2px solid #deb461;
+  border-radius: 16px;
+  animation: open-sheet .22s ease-out;
+}
+.result-panel .win-score { color: var(--deep) }
+.result-panel .score-changes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-block: 12px;
+  border-block: 1px solid var(--border);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .plus { color: #95eed6 }
+[data-theme="dark"] .minus { color: #ffa59f }
+.result-buttons .primary { flex: 1 }
+.notice { background: #fff5de; border-color: var(--gold) }
+@keyframes open-sheet {
+  from { opacity: 0; transform: translateY(10px) }
+}
+@media (min-width: 961px) {
+  .learning {
+    position: sticky;
+    top: 8px;
+    min-height: min(calc(100svh - var(--sky) - 10px), 826px);
+    padding-bottom: 22%;
+  }
+}
+@media (min-width: 1200px) {
+  .learning label { font-size: clamp(1rem, 1.24vw, 1.18rem) }
+  .learning select { font-size: .92rem }
+  .learning-buttons .button { font-size: clamp(1rem, 1.33vw, 1.28rem) }
+}
+@media (max-height: 870px) and (min-width: 961px) {
+  .learning {
+    --space: 10px;
+    --pad: 16px;
+    --row: 41px;
+    padding-bottom: 17%;
+  }
+  .learning label { min-height: 39px }
+  .learning .button { font-size: .93rem }
+  .learning .playback-row .button { font-size: .82rem }
+}
+@media (max-width: 960px) {
+  .game-layout { grid-template-columns: minmax(0, 1fr) }
+  .app-footer { align-items: start; flex-direction: column }
+  .learning {
+    --pad: 18px;
+    padding-bottom: min(22%, 128px);
+    background-size: 128% 100%;
+  }
+  .header-button { padding-inline: 10px }
+}
+@media (max-width: 800px) {
+  :root { --sky: clamp(144px, 27vw, 186px) }
+  body::before {
+    height: calc(var(--sky) - 43px);
+    background-position: center, center 72%;
+    background-size: 100% 100%, 100% max(130%, 34vw);
+  }
+  .app { padding-inline: clamp(5px, 1.45vw, 12px) }
+  .app-header {
+    position: relative;
+    align-items: center;
+    justify-content: space-between;
+    flex-direction: column;
+    padding: 5px 0 6px;
+    gap: 0;
+  }
+  .app-header nav { width: 100% }
+  .header-button {
+    flex: 1;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    font-size: clamp(.68rem, 2.9vw, .88rem);
+  }
+  .audio-button {
+    position: absolute;
+    right: 6px;
+    top: 4px;
+    border-width: 1px;
+    width: 40px;
+    height: 40px;
+  }
+  .brand { font-size: clamp(25px, 6.6vw, 34px) }
+  .table-shell, .learning { border-radius: 16px }
+  .learning .level { margin-block: 9px }
+  .learning .button { font-size: 1rem }
+}
+@media (max-width: 420px) {
+  .result-panel .score-changes { grid-template-columns: 1fr 1fr }
+  .app-footer > div { gap: 8px }
+  .app-footer .text-button { font-size: .72rem }
+  .learning { --pad: 15px }
+  .learning select { padding-inline: 5px }
+  .header-button { font-size: clamp(10px, 2.96vw, 12px) }
+  .learning label { font-size: .92rem }
+}
