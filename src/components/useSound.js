@@ -1,9 +1,13 @@
 import { createContext, useEffect, useRef, useState } from "react";
-import { createSound, songs } from "../game/sound.js";
+import { createSound, songs, soundDefaults } from "../game/sound.js";
 import { createReader } from "../game/speech.js";
 
 export const ReadAloud = createContext(null);
 const key = "yukkuri-mahjong-sound-v1";
+function volume(value, fallback) {
+  return Number.isInteger(value) && value >= 0 && value <= 100 ? value : fallback;
+}
+
 export function loadSound(initial) {
   let value;
   try {
@@ -18,7 +22,12 @@ export function loadSound(initial) {
       typeof value?.waitVoice === "boolean"
         ? value.waitVoice
         : initial.waitVoice,
-    song: Object.hasOwn(songs, value?.song) ? value.song : "piano",
+    song:
+      typeof value?.song === "string" && Object.hasOwn(songs, value.song)
+        ? value.song
+        : soundDefaults.song,
+    bgmVolume: volume(value?.bgmVolume, soundDefaults.bgmVolume),
+    sfxVolume: volume(value?.sfxVolume, soundDefaults.sfxVolume),
     speaker: typeof value?.speaker === "string" ? value.speaker : "auto",
     rate: [0.85, 1, 1.15].includes(value?.rate) ? value.rate : 1,
   };
@@ -95,13 +104,13 @@ export default function useSound(initial) {
       report,
     );
   }
-  function test(field) {
+  function test(field, sample = { hule: true }) {
     warn("");
     if (field === "voice")
       return read("東が第一候補です。役やドラの評価が高くなります。");
     if (field === "bgm") audio.current?.restart();
     unlock();
-    if (field === "sfx") cue({ hule: true });
+    if (field === "sfx") cue(sample);
   }
   function change(field, value) {
     const next = { ...current.current, [field]: value };

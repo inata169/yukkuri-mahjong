@@ -90,6 +90,7 @@ test("scripted sounds stay independent and quiet when toggled off", () => {
   const events = [];
   const gain = () => ({
     connect() {},
+    disconnect() {},
     gain: {
       value: 0,
       setValueAtTime() {},
@@ -123,8 +124,17 @@ test("scripted sounds stay independent and quiet when toggled off", () => {
       };
     },
   };
-  const pcm = new Float32Array(564480);
-  musicBuffer({ ...ctx, createBuffer: () => ({ getChannelData: () => pcm }) });
+  let pcm;
+  musicBuffer({
+    ...ctx,
+    createBuffer(channels, frames, rate) {
+      assert.equal(channels, 1);
+      assert.equal(rate, 22050);
+      assert.equal(frames, Math.round(rate * 60 / 75 * 16 * 4));
+      pcm = new Float32Array(frames);
+      return { getChannelData: () => pcm };
+    },
+  });
   assert.ok(pcm.every((x) => Math.abs(x) < 1) && pcm.some((x) => x > 0.05));
   const old = globalThis.window;
   try {

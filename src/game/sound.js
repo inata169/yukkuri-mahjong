@@ -1,139 +1,10 @@
-// Original loops, rendered on the device. Each phrase wraps its decay into beat one.
-export const songs = {
-  piano: "木漏れ日 · ピアノ",
-  garden: "月の庭 · 和の弦",
-  cafe: "午後の喫茶店 · 軽いスイング",
-  stars: "星あかり · オルゴール",
-};
-const hz = 22050;
-const tempo = { piano: 75, garden: 84, cafe: 108, stars: 66 };
-function renderMusic(song = "piano") {
-  const beat = 60 / tempo[song];
-  const pcm = new Float32Array(Math.round(hz * beat * 32));
-  function note(start, key, volume, duration) {
-    const omega = 2 * Math.PI * 440 * 2 ** ((key - 69) / 12);
-    const [second, third, ratio] = {
-      piano: [0.19, 0.05, 2.003],
-      garden: [0.42, 0.24, 2.01],
-      cafe: [0.1, 0.03, 2],
-      stars: [0.24, 0.09, 2.72],
-    }[song];
-    const offset = Math.round(hz * beat * start);
-    for (let i = 0; i < duration * hz; i++) {
-      const t = i / hz,
-        phase = omega * t;
-      const env =
-        Math.min(1, t * 60) *
-        Math.exp((-4 * t) / duration) *
-        Math.min(1, (duration - t) * 24);
-      pcm[(offset + i) % pcm.length] +=
-        volume *
-        env *
-        (Math.sin(phase) +
-          second * Math.sin(phase * ratio) +
-          third * Math.sin(phase * 3));
-    }
-  }
-  if (song === "garden") {
-    const lines = [
-      [69, 72, 74, 76],
-      [79, 76, 74],
-      [72, 69, 67, 64],
-      [62, 64, 67],
-      [69, 72, 76, 81],
-      [79, 76, 74, 72],
-      [67, 69, 72, 74],
-      [72, 69, 64],
-    ];
-    lines.forEach((line, i) => {
-      const at = 4 * i,
-        bass = [45, 43, 48, 38, 41, 43, 38, 45][i];
-      note(at, bass, 0.12, 2.4);
-      note(at + 2, bass + 7, 0.07, 1.6);
-      line.forEach((k, j) => note(at + [0, 1, 1.5, 3][j], k, 0.12, 1.25));
-    });
-  } else if (song === "cafe") {
-    const changes = [
-      [41, 57, 64, 67],
-      [38, 53, 60, 64],
-      [43, 58, 62, 65],
-      [36, 52, 58, 62],
-      [41, 57, 60, 64],
-      [45, 55, 60, 64],
-      [43, 53, 58, 62],
-      [36, 52, 58, 62],
-    ];
-    const tune = [
-      [72, 76, 79],
-      [77, 76, 72],
-      [70, 74, 77],
-      [76, 74, 70],
-      [69, 72, 76],
-      [79, 76, 72],
-      [74, 77, 81],
-      [79, 76, 67],
-    ];
-    changes.forEach(([bass, ...chord], i) => {
-      const at = i * 4;
-      note(at, bass, 0.16, 1.1);
-      note(at + 2, bass + 7, 0.12, 1);
-      for (const k of chord) {
-        note(at + 2 / 3, k, 0.055, 0.7);
-        note(at + 2 + 2 / 3, k, 0.043, 0.65);
-      }
-      tune[i].forEach((k, j) => note(at + [0, 1 + 2 / 3, 3][j], k, 0.106, 1.1));
-    });
-  } else if (song === "stars") {
-    const boxes = [
-      [50, 57, 66, 73],
-      [45, 57, 64, 71],
-      [47, 54, 62, 69],
-      [43, 50, 59, 66],
-      [40, 47, 55, 62],
-      [42, 49, 57, 64],
-      [43, 50, 59, 66],
-      [45, 52, 61, 67],
-    ];
-    boxes.forEach(([bass, a, b, c], i) => {
-      note(i * 4, bass, 0.08, 4);
-      [a, b, c, b, c + 12, b].forEach((k, j) =>
-        note(i * 4 + [0, 0.5, 1, 2, 2.5, 3][j], k, j === 4 ? 0.044 : 0.08, 2.7),
-      );
-    });
-  } else {
-    const chords = [
-      [48, 55, 64, 71],
-      [43, 55, 62, 69],
-      [45, 52, 60, 67],
-      [41, 53, 60, 69],
-      [40, 55, 59, 67],
-      [45, 52, 60, 67],
-      [38, 53, 60, 65],
-      [43, 53, 62, 69],
-    ];
-    const melody = [
-      [76, 79],
-      [74, 72],
-      [71, 72],
-      [69, 67],
-      [71, 76],
-      [72, 69],
-      [65, 69],
-      [67, 74],
-    ];
-    chords.forEach(([root, a, b, c], bar) => {
-      const at = 4 * bar;
-      note(at, root, 0.13, 3.8);
-      note(at + 0.5, a, 0.08, 2.5);
-      note(at + 1, b, 0.08, 2.6);
-      note(at + 2, c, 0.06, 2.8);
-      note(at + (bar % 2 ? 0 : 1.5), melody[bar][0], 0.095, 2.5);
-      note(at + 3, melody[bar][1], 0.068, 2.2);
-    });
-  }
-  return pcm;
-}
-export function musicBuffer(ctx, song) {
+import { songs, renderMusic } from "./music.js";
+import { hz, noise, orchestra, ring } from "./synth.js";
+
+export { songs };
+export const soundDefaults = { song: "dusk", bgmVolume: 55, sfxVolume: 75 };
+
+export function musicBuffer(ctx, song = "piano") {
   const pcm = renderMusic(song);
   const buffer = ctx.createBuffer(1, pcm.length, hz);
   buffer.getChannelData(0).set(pcm);
@@ -142,7 +13,7 @@ export function musicBuffer(ctx, song) {
 export function pianoTrack(song = "piano") {
   return wavFile(renderMusic(song));
 }
-function wavFile(pcm) {
+function wavFile(pcm, gain = 1) {
   const bytes = pcm.length * 2;
   const wav = new DataView(new ArrayBuffer(44 + bytes));
   function tag(offset, value) {
@@ -161,126 +32,219 @@ function wavFile(pcm) {
   wav.setUint16(34, 16, true);
   tag(36, "data");
   wav.setUint32(40, bytes, true);
-  pcm.forEach((v, i) =>
-    wav.setInt16(44 + 2 * i, Math.round(v * 0.55 * 32767), true),
-  );
+  for (let i = 0; i < pcm.length; i++)
+    wav.setInt16(44 + 2 * i, Math.round(pcm[i] * gain * 32767), true);
   return new Blob([wav], { type: "audio/wav" });
 }
 
 const cues = {
-  hule: [523, 659, 784],
-  riichi: [660, 880],
-  call: [440, 554],
-  discard: [750],
-  select: [1150],
+  select: [86],
+  discard: [78],
+  confirm: [74, 81],
+  qipai: [62, 69],
+  call: [69, 76],
+  kan: [62, 69, 74],
+  riichi: [74, 81, 86],
+  hule: [74, 78, 81],
+  pingju: [76, 74, 69],
 };
 
-function effectFile(notes) {
-  const single = notes.length === 1;
-  const pcm = new Float32Array(
-    Math.ceil(hz * (single ? 0.16 : 0.56 + 0.104 * (notes.length - 1))),
-  );
-  notes.forEach((freq, j) => {
-    const offset = Math.round(hz * j * 0.104);
-    let phase = 0;
-    for (let i = 0; offset + i < pcm.length; i++) {
-      const t = i / hz;
-      phase +=
-        (2 * Math.PI * freq * (single ? 0.55 + 0.45 * Math.exp(-85 * t) : 1)) /
-        hz;
-      const envelope = Math.min(1, t * 500) * Math.exp(-(single ? 44 : 14) * t);
-      pcm[offset + i] += Math.sin(phase) * envelope * (single ? 0.67 : 0.41);
+function cueName(event) {
+  if (event.dapai) return event.dapai.p?.endsWith("*") ? "riichi" : "discard";
+  if (event.gang) return "kan";
+  if (event.fulou)
+    return event.fulou.m?.replace(/\D/g, "").length === 4 ? "kan" : "call";
+  for (const kind of Object.keys(cues)) if (event[kind]) return kind;
+}
+
+function effectSamples(kind, seat) {
+  const notes = cues[kind];
+  const duration = notes.length === 1 ? 0.18 : 1.2;
+  const pcm = new Float32Array(Math.ceil(hz * duration));
+
+  // A dry edge click and a deeper table knock. Each resonant mode has
+  // its own decay and the bounce is slightly detuned from the first hit.
+  function strike(at, gain, pitch) {
+    const hit = pcm.subarray(Math.round(at * hz));
+    noise(hit, 0.34 * gain, 0.021, 0.86);
+    ring(hit, 237 * pitch, 0.17 * gain, 0.128);
+    ring(hit, 943 * pitch, 0.16 * gain, 0.054);
+    ring(hit, 1816 * pitch, 0.12 * gain, 0.047);
+    ring(hit, 3668 * pitch, 0.11 * gain, 0.031);
+    ring(hit, 5563 * pitch, 0.08 * gain, 0.018);
+  }
+  if (kind === "select") {
+    strike(0, 0.64, 1.32);
+  } else if (kind === "discard") {
+    const pitch = [1, 0.94, 1.05, 0.98][seat];
+    noise(pcm, 0.29, 0.131, 0.21);
+    strike(0.014, 1, pitch);
+    strike(0.045, 0.49, pitch + 0.08);
+    strike(0.058, 0.17, pitch - 0.12);
+  } else if (kind === "qipai") {
+    [0, 0.038, 0.051, 0.126, 0.162, 0.24, 0.274].forEach((at, i) =>
+      strike(at, 0.43, 0.89 + (i % 3) * 0.13),
+    );
+  } else if (kind !== "confirm" && kind !== "pingju") {
+    strike(0, 1, 1);
+    strike(0.027, 0.38, 1.08);
+    if (kind === "call" || kind === "kan") strike(0.074, 0.81, 0.93);
+    if (kind === "kan") strike(0.129, 0.69, 1.14);
+  }
+
+  if (notes.length > 1) {
+    const play = orchestra(pcm);
+    const win = kind === "hule",
+      ui = kind === "confirm";
+    const step = ui ? 0.052 : kind === "pingju" ? 0.19 : 0.099;
+    if (win || kind === "riichi") play("drum", 48, 0, 0.18);
+    notes.forEach((key, i) => {
+      const at = 0.022 + step * i;
+      if (ui) play("keys", key, at, 0.115, 0.19);
+      else if (kind === "pingju") play("piano", key - 12, at, 0.23, 0.79);
+      else {
+        play("koto", key, at, 0.21, 0.67);
+        if (win || kind === "riichi")
+          play("bell", key + 12, at + 0.037, 0.091, 0.87);
+      }
+    });
+    if (win) {
+      play("piano", 62, 0.27, 0.21, 0.92);
+      play("bell", 86, 0.345, 0.14, 0.85);
     }
-  });
-  return wavFile(pcm);
+  }
+  return pcm;
+}
+
+function volume(value, fallback) {
+  return Number.isFinite(value)
+    ? Math.max(0, Math.min(100, value)) / 100
+    : fallback / 100;
+}
+
+// Some mobile browsers expose a read-only media volume. In that case
+// bake the gain into the local WAV instead of silently playing at 100%.
+function fileGain(player, volume) {
+  player.muted = volume === 0;
+  try {
+    player.volume = volume;
+  } catch {}
+  return Math.abs(player.volume - volume) < 0.001 ? 1 : volume;
 }
 
 export function createSound() {
-  let context, music, loop, effects, resuming;
+  let context, music, loop, effects, resuming, level;
   let effect,
-    enabled = false,
-    currentSong;
+    effectVolume,
+    effectGain,
+    currentSong,
+    enabled = false;
   const files = new Map();
   let track,
     url,
+    trackGain,
+    samples,
     generation = 0;
   function stopMusic() {
     track?.pause();
     if (loop) {
       loop.stop();
       loop.disconnect();
+      level.disconnect();
       loop = null;
     }
   }
-  function sync({ bgm, sfx, song = "piano" }) {
-    enabled = sfx;
-    if (!sfx) effect?.pause();
-    if (currentSong !== song) {
-      stopMusic();
-      if (url) URL.revokeObjectURL(url);
-      track = url = music = null;
-      currentSong = song;
-    }
-    let playing;
-    if (bgm && window.Audio) {
-      if (!track) {
-        url = URL.createObjectURL(pianoTrack(song));
-        track = new window.Audio(url);
-        track.loop = true;
-        track.playsInline = true;
-      }
-      if (track.paused) playing = track.play();
-    }
-    if (!sfx) {
+  function clearEffects() {
+    for (const file of files.values()) URL.revokeObjectURL(file);
+    files.clear();
+  }
+  function sync({ bgm, sfx, song = soundDefaults.song, bgmVolume, sfxVolume }) {
+    const musicVolume = volume(bgmVolume, soundDefaults.bgmVolume);
+    const nextVolume = volume(sfxVolume, soundDefaults.sfxVolume);
+    if (effect && nextVolume !== effectVolume) fileGain(effect, nextVolume);
+    effectVolume = nextVolume;
+    enabled = sfx && effectVolume > 0;
+    if (!enabled) {
+      effect?.pause();
       generation++;
       if (effects) effects.gain.value = 0;
     }
+    if (currentSong !== song) {
+      stopMusic();
+      if (url) URL.revokeObjectURL(url);
+      track = url = music = samples = null;
+      currentSong = song;
+    }
     if (!bgm) stopMusic();
-    if (window.Audio) return playing;
-    if ((!bgm || track) && !sfx) return playing;
+    if (window.Audio) {
+      if (!bgm) return;
+      if (!track) {
+        track = new window.Audio();
+        track.loop = true;
+        track.playsInline = true;
+      }
+      const gain = fileGain(track, musicVolume);
+      if (!url || gain !== trackGain) {
+        const time = track.currentTime;
+        if (url) URL.revokeObjectURL(url);
+        samples ??= renderMusic(song);
+        url = URL.createObjectURL(wavFile(samples, gain));
+        trackGain = gain;
+        track.src = url;
+        if (time) {
+          try {
+            track.currentTime = time;
+          } catch {
+            // Some players cannot seek before loading the new WAV header.
+          }
+        }
+        return track.play();
+      }
+      if (track.paused) return track.play();
+      return;
+    }
+    if (!bgm && !enabled) return;
     if (!context || context.state === "closed") {
       const Audio = window.AudioContext || window.webkitAudioContext;
       context = new Audio();
       effects = context.createGain();
       effects.connect(context.destination);
     }
-    effects.gain.value = sfx ? 0.32 : 0;
+    effects.gain.value = enabled ? 0.42 * effectVolume : 0;
     resuming = context.state !== "running" ? context.resume() : null;
-    if (bgm && !track && !loop) {
+    if (bgm && !loop) {
       music ??= musicBuffer(context, song);
       loop = context.createBufferSource();
       loop.buffer = music;
       loop.loop = true;
-      const level = context.createGain();
-      level.gain.value = 0.55;
+      level = context.createGain();
       loop.connect(level);
       level.connect(context.destination);
       loop.start();
     }
-    if (playing || resuming) return Promise.all([playing, resuming]);
+    if (loop) level.gain.value = musicVolume;
+    return resuming;
   }
   function cue(event) {
     if (!enabled) return;
-    const kind = event.hule
-      ? "hule"
-      : event.dapai?.p.endsWith("*")
-        ? "riichi"
-        : event.fulou || event.gang
-          ? "call"
-          : event.dapai
-            ? "discard"
-            : event.select
-              ? "select"
-              : null;
+    const kind = cueName(event);
     if (!kind) return;
-    const notes = cues[kind];
     if (window.Audio) {
-      if (!files.has(kind))
-        files.set(kind, URL.createObjectURL(effectFile(notes)));
       effect ??= new window.Audio();
       effect.playsInline = true;
       effect.pause();
-      effect.src = files.get(kind);
+      const gain = fileGain(effect, effectVolume);
+      if (gain !== effectGain) {
+        clearEffects();
+        effectGain = gain;
+      }
+      const seat = kind === "discard" ? (event.dapai?.l & 3) : 0;
+      const key = kind + seat;
+      if (!files.has(key)) {
+        const samples = effectSamples(kind, seat);
+        files.set(key, URL.createObjectURL(wavFile(samples, gain)));
+      }
+      effect.src = files.get(key);
       return effect.play();
     }
     if (!context || !effects.gain.value) return;
@@ -290,7 +254,9 @@ export function createSound() {
         if (generation === id && context.state === "running") cue(event);
       });
     }
-    notes.forEach((freq, i) => {
+    const notes = cues[kind];
+    notes.forEach((key, i) => {
+      const freq = 440 * 2 ** ((key - 69) / 12);
       const start = context.currentTime + i * 0.104,
         short = notes.length === 1;
       const oscillator = context.createOscillator(),
@@ -331,8 +297,7 @@ export function createSound() {
     close() {
       enabled = false;
       effect?.pause();
-      for (const file of files.values()) URL.revokeObjectURL(file);
-      files.clear();
+      clearEffects();
       generation++;
       stopMusic();
       if (url) URL.revokeObjectURL(url);

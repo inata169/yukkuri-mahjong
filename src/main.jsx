@@ -2,6 +2,8 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./style.css";
+import "./scene.css";
+import "./table.css";
 
 class ErrorBoundary extends React.Component {
   state = { error: null };

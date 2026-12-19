@@ -11,6 +11,7 @@ export default function Modal({ title, onClose, children }) {
     <dialog
       ref={ref}
       className="modal"
+      aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
-import { songs } from "../game/sound.js";
-import { japaneseVoices } from "../game/speech.js";
+import SoundSettings from "./SoundSettings.jsx";
 import { waitOptions } from "../game/waits.js";
 import Tile from "./Tile.jsx";
 import { LEVELS, PRESETS } from "../game/engine.js";
@@ -16,19 +14,6 @@ export default function Settings({
   length,
   setLength,
 }) {
-  const [voices, setVoices] = useState(japaneseVoices);
-  useEffect(() => {
-    const synth = window.speechSynthesis;
-    const update = () => setVoices(japaneseVoices());
-    synth?.addEventListener?.("voiceschanged", update);
-    update();
-    return () => synth?.removeEventListener?.("voiceschanged", update);
-  }, []);
-  const { speaker, rate, song } = sound.settings;
-  const missing =
-    speaker !== "clips" &&
-    speaker !== "auto" &&
-    !voices.some((v) => v.voiceURI === speaker);
   return (
     <div className="settings">
       <label>
@@ -120,169 +105,9 @@ export default function Settings({
           「ヒントなし」では表示しません。「なぜ？」などで詳しい解説を開くと練習対局になります。
         </small>
       </fieldset>
-      <fieldset className="sound-settings">
+      <fieldset>
         <legend>音の設定</legend>
-        {[
-          [
-            "sfx",
-            "効果音",
-            "牌を選ぶ音、捨てる音、リーチやあがりの合図",
-            "効果音を試す",
-          ],
-          [
-            "bgm",
-            "BGM",
-            "4曲から選べます。オンのまま曲を変えると、すぐに切り替わります。",
-            "BGMを最初から再生",
-          ],
-          [
-            "voice",
-            "牌と解説の読み上げ",
-            "手牌を選ぶと牌名を読みます。解説は「先生のひとこと」の「読み上げる」を押してください。",
-            "読み上げを試す",
-          ],
-        ].map(([id, label, description, button]) => {
-          const enabled = sound.settings[id];
-          return (
-            <div className="sound-choice" key={id}>
-              <label className="switch-label">
-                <span>
-                  {label}
-                  <small>{description}</small>
-                </span>
-                <input
-                  type="checkbox"
-                  aria-label={label}
-                  checked={enabled}
-                  onChange={(e) =>
-                    id === "voice"
-                      ? onChange({ voice: e.target.checked })
-                      : sound.change(id, e.target.checked)
-                  }
-                />
-              </label>
-              {id === "bgm" && (
-                <label>
-                  曲を選ぶ
-                  <select
-                    value={song}
-                    onChange={(e) => sound.change("song", e.target.value)}
-                  >
-                    {Object.entries(songs).map(([k, title]) => (
-                      <option key={k} value={k}>
-                        {title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {id === "voice" && (
-                <>
-                  <label>
-                    読み上げる声
-                    <select
-                      value={missing ? "auto" : speaker}
-                      onChange={(e) => sound.change("speaker", e.target.value)}
-                    >
-                      <option value="auto">自動 · 日本語だけを指定</option>
-                      {voices.map((v, i) => (
-                        <option key={i} value={v.voiceURI}>
-                          {v.name}
-                        </option>
-                      ))}
-                      <option value="clips">従来の同梱音声</option>
-                    </select>
-                  </label>
-                  <label>
-                    端末の声の速さ
-                    <select
-                      value={rate}
-                      onChange={(e) =>
-                        sound.change("rate", Number(e.target.value))
-                      }
-                    >
-                      <option value="0.85">ゆっくり</option>
-                      <option value="1">ふつう</option>
-                      <option value="1.15">少し速く</option>
-                    </select>
-                  </label>
-                  {speaker !== "clips" &&
-                    (enabled || sound.settings.waitVoice) && (
-                      <label className="switch-label">
-                        <span>
-                          声だけで読み上げる
-                          <small>
-                            端末の声が出ないときにオン。読み上げ中はBGMと効果音を休み、終わると元に戻します。
-                          </small>
-                        </span>
-                        <input
-                          type="checkbox"
-                          aria-label="声だけで読み上げる"
-                          checked={sound.settings.solo}
-                          onChange={(e) =>
-                            sound.tryVoice("solo", e.target.checked)
-                          }
-                        />
-                      </label>
-                    )}
-                  <small>
-                    待ち方の解説は端末の日本語音声を使います。牌名と先生の解説には予備の同梱音声があります。
-                  </small>
-                  {!voices.length && (
-                    <small>
-                      選べる日本語の声が見つかりません。自動では端末に日本語での読み上げを依頼します。
-                    </small>
-                  )}
-                  {missing && (
-                    <small>
-                      以前選んだ声が見つからないため、自動で選びます。
-                    </small>
-                  )}
-                </>
-              )}
-              {(enabled || (id === "voice" && sound.settings.waitVoice)) && (
-                <button
-                  type="button"
-                  className="button full"
-                  onClick={() => sound.test(id)}
-                >
-                  {button}
-                </button>
-              )}
-            </div>
-          );
-        })}
-        {sound.status && <small role="status">{sound.status}</small>}
-        {sound.status &&
-          speaker !== "clips" &&
-          (sound.settings.voice || sound.settings.waitVoice) && (
-            <>
-              <small>
-                通知が届いても無音の場合は「声だけで読み上げる」をお試しください。
-              </small>
-              <button
-                type="button"
-                className="button full"
-                onClick={() => sound.tryVoice("speaker", "clips")}
-              >
-                同梱音声に切り替えて試す
-              </button>
-            </>
-          )}
-        {[
-          sound.settings.bgm,
-          sound.settings.sfx,
-          sound.settings.voice,
-          sound.settings.waitVoice,
-        ].some(Boolean) && (
-          <button type="button" className="button full" onClick={sound.recover}>
-            音が出ないとき · 再生し直す
-          </button>
-        )}
-        {sound.error && <p role="alert">{sound.error}</p>}
-        <small>
-          オンにすると音が出ます。次回は最初の操作でBGMが始まります。聞こえないときは、試聴中に端末の音量とBluetoothの出力先をご確認ください。
-        </small>
+        <SoundSettings sound={sound} onChange={onChange} />
       </fieldset>
       {settings.cpu === "improved" && (
         <fieldset>

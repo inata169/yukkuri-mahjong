@@ -41,7 +41,9 @@ self.addEventListener("fetch", (event) => {
         } catch {}
         return cache.match("index.html");
       }
-      return (await cache.match(req)) || fetch(req);
+      // The install requests for these static files have no Origin header.
+      // Match by that same URL even when a module request sends Origin.
+      return (await cache.match(req.url)) || fetch(req);
     })(),
   );
 });

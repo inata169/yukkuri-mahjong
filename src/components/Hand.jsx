@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import { ReadAloud } from "./useSound.js";
 import { callChoices } from "../game/teacher.js";
-import { Lightbulb } from "lucide-react";
+import { ArrowRight, Lightbulb } from "lucide-react";
 import Tile from "./Tile.jsx";
 import DiscardHints from "./DiscardHints.jsx";
 import { Melds } from "./Table.jsx";
@@ -108,7 +108,7 @@ export default function Hand({
               disabled={!discard}
               onClick={() => onAction(discard)}
             >
-              この牌を捨てる
+              この牌を捨てる <ArrowRight aria-hidden="true" size={20} />
             </button>
             {riichi ? (
               <button

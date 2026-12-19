@@ -9,6 +9,7 @@ const files = fs
       f !== "sw.js" &&
       fs.statSync(new URL(f, dir)).isFile(),
   )
+  .map((f) => f.replaceAll("\\", "/"))
   .sort();
 const hash = createHash("sha256");
 for (const f of files) hash.update(f).update(fs.readFileSync(new URL(f, dir)));

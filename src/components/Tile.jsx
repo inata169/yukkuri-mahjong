@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
-import { normalize } from "../game/tiles.js";
+import { normalize, tileFile, tileName } from "../game/tiles.js";
+import back from "../art/back.webp?inline";
 export const Match = createContext(null);
-import { tileFile, tileName } from "../game/tiles.js";
 export default function Tile({
   p,
   small = false,
@@ -15,10 +15,12 @@ export default function Tile({
   const props = {
     className: `tile ${match ? "matching" : ""} ${small ? "tile-small" : ""} ${selected ? "selected" : ""} ${className}`,
     title: tileName(p),
+    "data-back": p === "_" || undefined,
   };
-  const src =
-    globalThis.__MAHJONG_ASSETS?.[tileFile(p)] ||
-    `${import.meta.env.BASE_URL}tiles/${tileFile(p)}.svg`;
+  const face = tileFile(p);
+  const src = face === "Back"
+    ? back
+    : globalThis.__MAHJONG_ASSETS?.[face] || `${import.meta.env.BASE_URL}tiles/${face}.svg`;
   const picture = (
     <img src={src} alt={onClick ? "" : tileName(p)} draggable="false" />
   );

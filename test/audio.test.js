@@ -6,7 +6,12 @@ import { candidates } from "../src/game/advice.js";
 import { explain } from "../src/game/teacher.js";
 import { readingParts, createReader } from "../src/game/speech.js";
 import clips from "../src/game/readings.json" with { type: "json" };
-import { createSound, pianoTrack } from "../src/game/sound.js";
+import {
+  createSound,
+  pianoTrack,
+  songs,
+  soundDefaults,
+} from "../src/game/sound.js";
 
 test("all 37 tile names, counters and teacher phrases have offline audio", () => {
   const names = new Set(fullSet().map(tileName));
@@ -211,15 +216,21 @@ test("端末の日本語音声で解説を一続きに読み、指定した声�
   reader.stop();
 });
 
-test("BGM4曲は異なる長さの無音でない波形", async () => {
+test("BGM5曲はループの境目が滑らかで音量が揃っている", async () => {
+  assert.equal(Object.keys(songs)[0], "dusk");
+  assert.equal(soundDefaults.song, "dusk");
   const times = new Set();
-  for (const k of ["piano", "garden", "cafe", "stars"]) {
+  for (const k of ["piano", "garden", "cafe", "stars", "dusk"]) {
     const pcm = new Int16Array(await pianoTrack(k).arrayBuffer(), 44);
     times.add(pcm.length);
+    assert.ok(pcm.length > 30 * 22050);
     assert.ok(pcm.some((v) => Math.abs(v) > 2000));
     assert.ok(pcm.every((v) => Math.abs(v) < 32000));
+    const rms = Math.sqrt(pcm.reduce((sum, v) => sum + v * v, 0) / pcm.length);
+    assert.ok(rms > 2000 && rms < 2600);
+    assert.ok(Math.abs(pcm[0] - pcm.at(-1)) < 500);
   }
-  assert.equal(times.size, 4);
+  assert.equal(times.size, 5);
 });
 test("効果音もメディア再生し、曲変更・非表示・再開・オフに対応", async (t) => {
   const old = globalThis.window;
@@ -251,7 +262,19 @@ test("効果音もメディア再生し、曲変更・非表示・再開・オ�
   const [song, effect] = players;
   assert.equal(song.loop, true);
   assert.equal(effect.paused, false);
+  assert.equal(song.volume, soundDefaults.bgmVolume / 100);
+  assert.equal(effect.volume, soundDefaults.sfxVolume / 100);
   assert.match(effect.src, /^blob:/);
+  const first = song.src;
+  song.currentTime = 5;
+  await sound.sync({ ...on, bgmVolume: 31, sfxVolume: 94 });
+  assert.equal(song.volume, 0.31);
+  assert.equal(effect.volume, 0.94);
+  assert.equal(song.src, first);
+  assert.equal(song.currentTime, 5);
+  await sound.sync({ ...on, bgmVolume: 0, sfxVolume: 0 });
+  await sound.cue({ select: true });
+  assert.ok(song.muted && effect.paused);
   sound.hide();
   assert.ok(song.paused && effect.paused);
   await sound.sync({ ...on, song: "garden" });
@@ -262,6 +285,68 @@ test("効果音もメディア再生し、曲変更・非表示・再開・オ�
   sound.cue({ select: true });
   assert.ok(players.every((p) => p.paused));
   sound.close();
+});
+
+test("端末が音量を固定する場合は音源に反映し、効果音の種類を鳴らし分ける", async (t) => {
+  const old = globalThis.window;
+  const sound = createSound();
+  t.after(() => {
+    sound.close();
+    if (old === undefined) delete globalThis.window;
+    else globalThis.window = old;
+  });
+  const players = [];
+  globalThis.window = {
+    Audio: class {
+      constructor() {
+        players.push(this);
+      }
+      get volume() {
+        return 1;
+      }
+      play() {}
+      pause() {}
+    },
+  };
+  async function samples(player) {
+    const response = await fetch(player.src);
+    return new Int16Array(await response.arrayBuffer(), 44);
+  }
+  function peak(data) {
+    return data.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  }
+  const on = { sfx: true, bgm: true };
+  sound.sync({ ...on, bgmVolume: 25, sfxVolume: 50 });
+  sound.cue({ select: true });
+  const [song, effect] = players;
+  const softMusic = peak(await samples(song));
+  const softClick = peak(await samples(effect));
+  song.currentTime = 7;
+  sound.sync({ ...on, bgmVolume: 100, sfxVolume: 100 });
+  assert.equal(song.currentTime, 7);
+  assert.ok(Math.abs(peak(await samples(song)) - 4 * softMusic) <= 2);
+  const sounds = new Set();
+  for (const event of [
+    { dapai: { p: "p2" } },
+    { dapai: { p: "p2*" } },
+    { qipai: true },
+    { confirm: true },
+    { fulou: { m: "z555-" } },
+    { gang: { m: "s7777" } },
+    { hule: true },
+    { pingju: true },
+    { select: true },
+  ]) {
+    sound.cue(event);
+    const pcm = await samples(effect);
+    assert.ok(peak(pcm) > 2000 && peak(pcm) < 32000);
+    sounds.add(Buffer.from(pcm.buffer).toString("base64"));
+  }
+  assert.equal(sounds.size, 9);
+  assert.ok(Math.abs(peak(await samples(effect)) - 2 * softClick) <= 1);
+  const url = effect.src;
+  sound.cue({ select: true });
+  assert.equal(effect.src, url);
 });
 
 test("端末がspeakingのまま、開始直後に終了、終了通知なしの各ケースで同梱音声へ戻す", async (t) => {
